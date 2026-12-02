@@ -10,6 +10,8 @@ object Scala3DerivationTests extends TestSuite {
   @AppName("Local app")
   final case class LocalDerivedOptions(foo: Int = 1) derives Parser, Help
 
+  final case class Generic[T](value: T, count: Int = 1)
+
   final class Holder {
     final case class NestedDerivedOptions(foo: Int = 1) derives Parser, Help
   }
@@ -81,6 +83,11 @@ object Scala3DerivationTests extends TestSuite {
         assert(messages.exists(_.startsWith("Cannot derive a help message for ")))
         assert(!messages.exists(_.contains("Exception")))
       }
+    }
+
+    test("generic case class") {
+      val res = Parser[Generic[String]].parse(Seq("--value", "b")).map(_._1)
+      assert(res == Right(Generic("b", 1)))
     }
   }
 }

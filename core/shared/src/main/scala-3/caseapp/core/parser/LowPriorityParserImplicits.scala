@@ -48,8 +48,11 @@ object LowPriorityParserImplicits {
     import quotes.reflect.*
     val tpe = TypeRepr.of[U].dealias
     val sym = tpe.typeSymbol
-    sym.primaryConstructor.paramSymss.flatten
-      .filter(_.isTerm)
+    // Only the first term parameter list, that Mirror.ProductOf[U] corresponds to (not the type
+    // parameters, nor the other parameter lists, like using / implicit ones)
+    sym.primaryConstructor.paramSymss
+      .find(_.forall(_.isTerm))
+      .getOrElse(Nil)
       .map(param => (param, tpe.memberType(sym.fieldMember(param.name))))
   }
 
