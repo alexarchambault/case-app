@@ -785,6 +785,20 @@ object HelpTests extends TestSuite {
       assert(!help.endsWith(format.newLine + format.newLine))
       assert(!help.contains("commands:"))
     }
+
+    test("command help") {
+      import caseapp.core.help.CommandHelp
+      val help = CommandHelp(Nil, None, Some(HelpMessage("Does things")))
+      assert(help.usageMessage("prog", Seq("cmd")) == "Usage: prog cmd")
+      assert(
+        help.copy(argsNameOption = Some("file")).usageMessage("prog", Seq("cmd")) ==
+          "Usage: prog cmd <file>"
+      )
+      val message = help.helpMessage("prog", Seq("cmd"))
+      val expected = Seq("Command: cmd", "Does things", "Usage: prog cmd", "", "")
+        .mkString(Help.NL)
+      assert(message == expected)
+    }
   }
 
 }

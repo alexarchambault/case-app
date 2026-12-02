@@ -15,7 +15,9 @@ import caseapp.HelpMessage
 ) {
 
   def usageMessage(progName: String, commandName: Seq[String]): String =
-    s"Usage: $progName ${commandName.mkString(" ")} ${argsNameOption.map("<" + _ + ">").mkString}"
+    (Seq("Usage:", progName) ++ commandName ++ argsNameOption.map("<" + _ + ">").toSeq)
+      .filter(_.nonEmpty)
+      .mkString(" ")
 
   def optionsMessage: String =
     Help.optionsMessage(args)
@@ -23,8 +25,10 @@ import caseapp.HelpMessage
   def helpMessage(progName: String, commandName: Seq[String]): String = {
     val b = new StringBuilder
     b ++= s"Command: ${commandName.mkString(" ")}${Help.NL}"
-    for (m <- helpMessage)
+    for (m <- helpMessage) {
       b ++= m.message
+      b ++= Help.NL
+    }
     b ++= usageMessage(progName, commandName)
     b ++= Help.NL
     b ++= optionsMessage
