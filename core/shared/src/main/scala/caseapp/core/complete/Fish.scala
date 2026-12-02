@@ -17,15 +17,17 @@ object Fish {
     *   `CommandsEntryPoint.completeCommandName`)
     */
   def script(progName: String, completeCommand: Seq[String]): String = {
-    val complete = completeCommand.mkString(" ")
+    val complete = completeCommand.map(ShellUtil.quote).mkString(" ")
+    val prog     = ShellUtil.quote(progName)
+    val function = s"__${ShellUtil.identifier(progName)}_complete"
     // __fish_print_cmd_args prints the arguments before the current one, which is passed
     // on its own. Empty lines are dropped, as there's one when there are no completions.
     // -f disables the default file completion, that would mix file names with
     // the completions of the application: files are completed only when it has none.
-    s"""function __${progName}_complete
+    s"""function $function
        |    set -l previous (__fish_print_cmd_args)
        |    set -l current (commandline -ct)
-       |    set -l completions ($progName $complete $id (math 1 + (count $$previous)) $$previous $$current | string match -v -- '')
+       |    set -l completions ($prog $complete $id (math 1 + (count $$previous)) $$previous $$current | string match -v -- '')
        |    if set -q completions[1]
        |        printf '%s\\n' $$completions
        |    else
@@ -33,7 +35,7 @@ object Fish {
        |    end
        |end
        |
-       |complete -c $progName -f -a '(__${progName}_complete)'
+       |complete -c $prog -f -a '($function)'
        |""".stripMargin
   }
 

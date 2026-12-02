@@ -9,6 +9,7 @@ import caseapp.core.complete.{
   CompletionsInstallOptions,
   CompletionsUninstallOptions,
   Fish,
+  ShellUtil,
   Zsh
 }
 import caseapp.core.help.Help
@@ -299,7 +300,10 @@ abstract class CommandsEntryPoint extends CommandsEntryPointLike[Command[_]] {
           FileOps.createDirectories(completionScriptDest.getParent)
           FileOps.writeFile(completionScriptDest, completionScript)
         }
-        val script = Seq(s"""fpath=("$dir" $$fpath)""", "autoload -Uz compinit && compinit")
+        val script = Seq(
+          s"""fpath=("${ShellUtil.escapeDoubleQuoted(dir.toString)}" $$fpath)""",
+          "autoload -Uz compinit && compinit"
+        )
           .map(_ + System.lineSeparator())
           .mkString
         (script, zshrcFile)

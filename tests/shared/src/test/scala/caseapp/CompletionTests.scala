@@ -358,5 +358,19 @@ object CompletionTests extends TestSuite {
       val nl = System.lineSeparator()
       assert(Fish.print(items) == s"a${nl}b${nl}c\tdesc$nl")
     }
+
+    test("scripts with special program names") {
+      val bash = Bash.script("my.prog", Seq("complete"))
+      assert(bash.contains("_my_prog_completions() {"))
+      assert(bash.contains("complete -F _my_prog_completions my.prog"))
+      val bash0 = Bash.script("my prog", Seq("complete"))
+      assert(bash0.contains("""eval "$('my prog' complete bash-v1"""))
+      assert(bash0.contains("complete -F _my_prog_completions 'my prog'"))
+      val fish = Fish.script("my prog", Seq("complete"))
+      assert(fish.contains("function __my_prog_complete"))
+      assert(fish.contains("complete -c 'my prog' -f -a '(__my_prog_complete)'"))
+      // simple names are left as is
+      assert(Bash.script("prog", Seq("complete")).contains("complete -F _prog_completions prog"))
+    }
   }
 }

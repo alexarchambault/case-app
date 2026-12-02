@@ -19,11 +19,14 @@ object Zsh {
     *   `CommandsEntryPoint.completeCommandName`)
     */
   def script(progName: String, completeCommand: Seq[String]): String = {
-    val complete = completeCommand.mkString(" ")
-    s"""#compdef _$progName $progName
+    // the function name must match the name of the file the script is written to (_$progName),
+    // that zsh autoloads, so it's left as is
+    val complete = completeCommand.map(ShellUtil.quote).mkString(" ")
+    val prog     = ShellUtil.quote(progName)
+    s"""#compdef _$progName $prog
        |
        |function _$progName {
-       |  eval "$$($progName $complete $id $$CURRENT "$${words[@]}")"
+       |  eval "$$($prog $complete $id $$CURRENT "$${words[@]}")"
        |}
        |""".stripMargin
   }
