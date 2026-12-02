@@ -250,5 +250,20 @@ object CatsTests extends TestSuite {
         }
         .unsafeToFuture()
     }
+
+    test("IOCommandsEntryPoint println") {
+      var printed = List.empty[String]
+      val app = new IOCommandsEntryPoint {
+        def progName                    = "test-app"
+        def commands                    = Seq.empty
+        override def println(x: String) = IO { printed = x :: printed }
+      }
+      app.run(Nil)
+        .map { code =>
+          assert(code == ExitCode.Success)
+          assert(printed.exists(p => p.startsWith("Usage: ") && p.contains("test-app")))
+        }
+        .unsafeToFuture()
+    }
   }
 }

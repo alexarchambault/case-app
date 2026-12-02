@@ -97,7 +97,7 @@ abstract class IOCaseApp[T](implicit val parser0: Parser[T], val messages: Help[
     * By default, prints the error message on stderr, and returns `ExitCode.Error`.
     */
   def error(message: Error): IO[ExitCode] =
-    IO(Console.err.println(message.message))
+    IO.consoleForIO.errorln(message.message)
       .as(ExitCode.Error)
 
   /** Called when `--help` or `-h` is passed to a single-command application
@@ -165,7 +165,7 @@ abstract class IOCaseApp[T](implicit val parser0: Parser[T], val messages: Help[
     * example.
     */
   def println(x: String): IO[Unit] =
-    IO(Console.println(x))
+    IO.println(x)
 
   /** Arguments are expanded then parsed. By default, argument expansion is the identity function.
     * Overriding this method allows plugging in an arbitrary argument expansion logic.

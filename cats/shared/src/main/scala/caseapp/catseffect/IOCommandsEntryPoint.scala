@@ -28,8 +28,16 @@ abstract class IOCommandsEntryPoint extends IOApp with CommandsEntryPointLike[IO
     */
   def printUsage(): IO[ExitCode] = {
     val usage = help.help(helpFormat, showHidden = false)
-    IO(Console.println(usage)).as(ExitCode.Success)
+    println(usage).as(ExitCode.Success)
   }
+
+  /** Prints a line on stdout
+    *
+    * The help message is printed with this method. Can be overridden, to capture output in tests
+    * for example.
+    */
+  def println(x: String): IO[Unit] =
+    IO.println(x)
 
   /** Entry point of the application, called by cats-effect
     *
