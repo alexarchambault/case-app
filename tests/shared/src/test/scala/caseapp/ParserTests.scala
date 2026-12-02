@@ -1,6 +1,6 @@
 package caseapp
 
-import caseapp.core.{Arg, Error, Indexed}
+import caseapp.core.{Arg, Counter, Error, Indexed}
 import caseapp.core.help.{WithFullHelp, WithHelp}
 import caseapp.core.parser.{Argument, NilParser, StandardArgument}
 import caseapp.core.parser.ParserOps
@@ -249,6 +249,23 @@ object ParserTests extends TestSuite {
       val res      = parser.toTuple.parse(Seq("--flag", "a", "--acc", "b", "--acc"))
       val expected = Right((((0, 1), List((2, 1), (4, 1))), Seq("a", "b")))
       assert(res == expected)
+    }
+
+    test("counter values") {
+      case class Helper(verbose: Int @@ Counter = Tag.of(0))
+      val parser               = Parser[Helper]
+      def count(args: String*) = parser.parse(args).map(_._1.verbose.value)
+      assert(count("--verbose", "--verbose=true", "--verbose=1") == Right(3))
+      assert(count("--verbose=false") == Left(Error.ParsingArgument(
+        Name("verbose"),
+        Error.CannotBeDisabled,
+        Formatter.DefaultNameFormatter
+      )))
+      assert(count("--verbose=banana") == Left(Error.ParsingArgument(
+        Name("verbose"),
+        Error.UnrecognizedFlagValue("banana"),
+        Formatter.DefaultNameFormatter
+      )))
     }
   }
 }

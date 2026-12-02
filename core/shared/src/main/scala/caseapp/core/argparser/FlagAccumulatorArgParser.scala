@@ -43,8 +43,13 @@ object FlagAccumulatorArgParser {
     FlagAccumulatorArgParser(description, parse)
 
   val counter: FlagAccumulatorArgParser[Int @@ Counter] =
-    from("counter") { (prevOpt, _, _, _) =>
-      Right(Tag.of(prevOpt.fold(0)(Tag.unwrap) + 1))
+    from("counter") { (prevOpt, _, _, valueOpt) =>
+      // like FlagArgParser.unit, only accepting values enabling the flag
+      valueOpt match {
+        case None | Some("true" | "1") => Right(Tag.of(prevOpt.fold(0)(Tag.unwrap) + 1))
+        case Some("false" | "0")       => Left(Error.CannotBeDisabled)
+        case Some(other)               => Left(Error.UnrecognizedFlagValue(other))
+      }
     }
 
   def list[T](implicit parser: ArgParser[T]): FlagAccumulatorArgParser[List[T]] =
