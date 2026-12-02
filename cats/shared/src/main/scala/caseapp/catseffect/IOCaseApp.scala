@@ -234,9 +234,13 @@ abstract class IOCaseApp[T](implicit val parser0: Parser[T], val messages: Help[
     *   arguments to parse, passed to [[expandArgs]] first
     */
   def main(progName: String, args: Array[String]): IO[ExitCode] =
+    // expandArgs may read files (see PlatformArgsExpander), and throw
+    IO.blocking(expandArgs(args.toList)).flatMap(parseAndRun(progName, _))
+
+  private def parseAndRun(progName: String, args: List[String]): IO[ExitCode] =
     if (hasFullHelp)
       parser.withFullHelp.detailedParse(
-        expandArgs(args.toList),
+        args,
         stopAtFirstUnrecognized,
         ignoreUnrecognized
       ) match {
@@ -249,7 +253,7 @@ abstract class IOCaseApp[T](implicit val parser0: Parser[T], val messages: Help[
       }
     else if (hasHelp)
       parser.withHelp.detailedParse(
-        expandArgs(args.toList),
+        args,
         stopAtFirstUnrecognized,
         ignoreUnrecognized
       ) match {
@@ -261,7 +265,7 @@ abstract class IOCaseApp[T](implicit val parser0: Parser[T], val messages: Help[
       }
     else
       parser.detailedParse(
-        expandArgs(args.toList),
+        args,
         stopAtFirstUnrecognized,
         ignoreUnrecognized
       ) match {

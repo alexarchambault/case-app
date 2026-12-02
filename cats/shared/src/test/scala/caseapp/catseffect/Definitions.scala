@@ -11,6 +11,7 @@ object Definitions {
   )
 
   final case class WithNonEmptyList(nel: NonEmptyList[String])
+  final case class WithNonEmptyFlagList(flag: NonEmptyList[Boolean])
 
   sealed trait Command
 

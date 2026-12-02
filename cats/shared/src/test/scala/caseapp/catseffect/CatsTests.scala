@@ -224,5 +224,31 @@ object CatsTests extends TestSuite {
         Right((WithNonEmptyList(nel = NonEmptyList.of("2", "5")), Seq("extra")))
       assert(res == expectedRes)
     }
+
+    test("parse nonEmptyList flags") {
+      val res = Parser[WithNonEmptyFlagList].parse(Seq("--flag", "extra", "--flag=false"))
+      val expectedRes =
+        Right((WithNonEmptyFlagList(flag = NonEmptyList.of(true, false)), Seq("extra")))
+      assert(res == expectedRes)
+    }
+
+    test("expand args lazily") {
+      var expanded = false
+      val app = new IOCaseApp[FewArgs] {
+        override def expandArgs(args: List[String]) = {
+          expanded = true
+          sys.error("boom")
+        }
+        def run(options: FewArgs, remainingArgs: RemainingArgs) = IO.pure(ExitCode.Success)
+      }
+      val io = app.main("app", Array("--value", "a"))
+      assert(!expanded)
+      io.attempt
+        .map { res =>
+          assert(expanded)
+          assert(res.left.toOption.exists(_.getMessage == "boom"))
+        }
+        .unsafeToFuture()
+    }
   }
 }
