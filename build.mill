@@ -195,7 +195,13 @@ object cats extends Module {
       def sources       = Task(super.sources() ++ shared(crossValue).testSources())
     }
   }
-  trait CatsNative extends Cats with CaseAppScalaNativeModule {
+  trait CatsNative extends Cats with CaseAppScalaNativeModule with MimaChecks {
+    // case-app-cats is published for Scala Native since 2.2.0
+    def mimaPreviousVersions = Task {
+      super.mimaPreviousVersions().filter { version =>
+        coursier.core.Version(version) >= coursier.core.Version("2.2.0")
+      }
+    }
     def moduleDeps = Seq(core.native())
     def sources    = Task(super.sources() ++ shared(crossValue).sources())
 
@@ -375,13 +381,21 @@ object CaseAppPublishModule {
   private def latestTag =
     gitOutput("describe", "--tags", "--abbrev=0", "--match", "v*").headOption
 
-  // Keeps the first 3 '.'-separated parts of the tag, bumps the last one, and adds '-SNAPSHOT'
+  // Keeps the first 3 '.'-separated parts of the tag, bumps the last one, and adds '-SNAPSHOT'.
+  // For pre-release tags (like v2.2.0-M1), the version they precede isn't released yet, so it's
+  // used as is (2.2.0-SNAPSHOT).
   private def snapshotVersion(tag: String) = {
-    val parts = tag.stripPrefix("v").split('.').take(3)
-    val last = parts.last.toIntOption.getOrElse {
-      sys.error(s"Malformed tag $tag (${parts.last} is not a number)")
+    val version            = tag.stripPrefix("v")
+    val (base, preRelease) = version.span(_ != '-')
+    val parts              = base.split('.').take(3)
+    if (preRelease.nonEmpty)
+      parts.mkString(".") + "-SNAPSHOT"
+    else {
+      val last = parts.last.toIntOption.getOrElse {
+        sys.error(s"Malformed tag $tag (${parts.last} is not a number)")
+      }
+      (parts.init :+ (last + 1).toString).mkString(".") + "-SNAPSHOT"
     }
-    (parts.init :+ (last + 1).toString).mkString(".") + "-SNAPSHOT"
   }
 
   // If HEAD has a v* tag, use it, else use a snapshot version derived from the latest v* tag
@@ -515,6 +529,10 @@ object docs extends ScalaModule {
 
     while (serveProc.isAlive() && mdocProc.isAlive())
       Thread.sleep(1000L)
+
+    // if one of them exited, the other one is useless
+    if (serveProc.isAlive()) serveProc.destroy()
+    if (mdocProc.isAlive()) mdocProc.destroy()
 
     serveProc.waitFor()
     mdocProc.waitFor()
