@@ -20,6 +20,13 @@ object DerivationTests extends TestSuite {
 
   final case class Options(foo: Int = 0)
 
+  final case class WithAuxConstructor(
+    @HelpMessage("A value") value: String,
+    @ExtraName("n") count: Int = 0
+  ) {
+    def this(value: String) = this(value, 1)
+  }
+
   final class Holder {
     final case class Inner(first: Int = 1, second: String = "default")
   }
@@ -59,6 +66,11 @@ object DerivationTests extends TestSuite {
       val help = Help[Options]
       assert(help.appName == "Options")
       assert(help.progName == "options")
+    }
+
+    test("case class with auxiliary constructor") {
+      val res = Parser[WithAuxConstructor].parse(Seq("--value", "a", "-n", "2"))
+      assert(res == Right((WithAuxConstructor("a", 2), Nil)))
     }
   }
 }
