@@ -53,7 +53,97 @@ object CompletionInstallTests extends TestSuite {
     finally os.remove.all(dir)
   }
 
+  final class Exited(val code: Int) extends Exception(s"exit $code")
+
+  private class TestProg(dir: os.Path, shell0: String) extends CommandsEntryPoint {
+    val output                            = new StringBuilder
+    override def completionHome           = dir.toNIO
+    override def shell                    = Some(shell0)
+    override def completionXdgHome        = None
+    override def completionZDotDir        = None
+    override def enableCompletionsCommand = true
+    override def enableCompleteCommand    = true
+    override def exit(code: Int): Nothing = throw new Exited(code)
+    override def printLine(line: String, toStderr: Boolean): Unit =
+      if (!toStderr) output.append(line + "\n")
+    def progName = "prog"
+    def commands = Seq(CompletionDefinitions.Commands.First)
+  }
+
+  private def exitCode(f: => Unit): Option[Int] =
+    try {
+      f
+      None
+    }
+    catch {
+      case e: Exited => Some(e.code)
+    }
+
   val tests = Tests {
+    test("fish with output directory") {
+      val dir = os.temp.dir(prefix = "case-app-test")
+      try {
+        val prog = new TestProg(dir, "fish")
+        val out  = dir / "out"
+        prog.main(Array("completions", "install", "--output", out.toString))
+        assert(os.isFile(out / "prog.fish"))
+        prog.main(Array("completions", "uninstall", "--output", out.toString))
+        assert(!os.exists(out / "prog.fish"))
+      }
+      finally os.remove.all(dir)
+    }
+
+    test("working directory parameter") {
+      val dir = os.temp.dir(prefix = "case-app-test")
+      try {
+        val prog = new TestProg(dir, "zsh")
+        val work = dir / "work"
+        prog.completionsInstall(
+          Some(work.toString),
+          caseapp.core.complete.CompletionsInstallOptions()
+        )
+        assert(os.isFile(work / "zsh" / "_prog"))
+        prog.completionsUninstall(
+          Some(work.toString),
+          caseapp.core.complete.CompletionsUninstallOptions()
+        )
+        assert(!os.exists(work / "zsh" / "_prog"))
+      }
+      finally os.remove.all(dir)
+    }
+
+    test("env goes through printLine") {
+      val dir = os.temp.dir(prefix = "case-app-test")
+      try {
+        val prog = new TestProg(dir, "bash")
+        prog.main(Array("completions", "install", "--env"))
+        assert(prog.output.toString.contains("complete -F _prog_completions prog"))
+      }
+      finally os.remove.all(dir)
+    }
+
+    test("unexpected arguments") {
+      val dir = os.temp.dir(prefix = "case-app-test")
+      try {
+        val prog = new TestProg(dir, "bash")
+        assert(exitCode(prog.main(Array("completions", "install", "foo"))) == Some(1))
+        assert(exitCode(prog.main(Array("completions", "uninstall", "foo"))) == Some(1))
+        assert(exitCode(prog.main(Array("completions", "install", "--help"))) == Some(0))
+      }
+      finally os.remove.all(dir)
+    }
+
+    test("invalid complete index") {
+      val dir = os.temp.dir(prefix = "case-app-test")
+      try {
+        val prog = new TestProg(dir, "bash")
+        assert(exitCode(prog.main(Array("complete", "bash-v1", "foo", "prog"))) == Some(1))
+        assert(exitCode(prog.main(Array("complete", "bash-v1", "1", "prog"))) == None)
+        assert(exitCode(prog.main(Array("complete", "bash-v1", "0", "prog"))) == None)
+      }
+      finally os.remove.all(dir)
+    }
+
     test("zsh") {
       shellTest(
         "zsh",

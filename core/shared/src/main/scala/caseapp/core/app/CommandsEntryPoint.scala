@@ -1,6 +1,7 @@
 package caseapp.core.app
 
 import caseapp.core.app.nio._
+import caseapp.core.RemainingArgs
 import caseapp.core.commandparser.RuntimeCommandParser
 import caseapp.core.complete.{
   Bash,
@@ -10,6 +11,8 @@ import caseapp.core.complete.{
   Fish,
   Zsh
 }
+import caseapp.core.help.Help
+import caseapp.core.parser.Parser
 
 /** Entry point of an application with several commands
   *
@@ -222,6 +225,10 @@ abstract class CommandsEntryPoint extends CommandsEntryPointLike[Command[_]] {
       .resolve("completions")
       .resolve(s"$name.fish")
 
+  // Option(…): getFileName returns null for paths like "/"
+  private def defaultCompletionsName: String =
+    Option(Paths.get(progName).getFileName).map(_.toString).filter(_.nonEmpty).getOrElse(progName)
+
   private def zshrcFile: Path =
     completionZDotDir
       .getOrElse(completionHome)
@@ -229,9 +236,12 @@ abstract class CommandsEntryPoint extends CommandsEntryPointLike[Command[_]] {
   private def bashrcFile: Path =
     completionHome.resolve(".bashrc")
 
-  private def zshCompletionWorkingDir(forcedOutputDir: Option[String]): Path =
+  private def zshCompletionWorkingDir(
+    forcedOutputDir: Option[String],
+    workingDirectory: Option[String]
+  ): Path =
     forcedOutputDir
-      .orElse(completionsWorkingDirectory)
+      .orElse(workingDirectory)
       .map(Paths.get(_).resolve("zsh"))
       .getOrElse {
         val zDotDir = completionZDotDir.getOrElse(completionHome)
@@ -256,7 +266,7 @@ abstract class CommandsEntryPoint extends CommandsEntryPointLike[Command[_]] {
     completionsWorkingDirectory: Option[String],
     options: CompletionsInstallOptions
   ): Unit = {
-    val name = options.name.getOrElse(Paths.get(progName).getFileName.toString)
+    val name = options.name.getOrElse(defaultCompletionsName)
     val format = CommandsEntryPoint.getFormat(options.format, shell, File.separator).getOrElse {
       printLine(
         "Cannot determine current shell, pass the shell you use with --shell, like",
@@ -278,8 +288,8 @@ abstract class CommandsEntryPoint extends CommandsEntryPointLike[Command[_]] {
       case Fish.id | Fish.shellName =>
         (Fish.script(name, completeCommandName), fishRcFile(name))
       case Zsh.id | Zsh.shellName =>
-        val completionScript     = Zsh.script(name, completeCommandName)
-        val dir                  = zshCompletionWorkingDir(options.output)
+        val completionScript = Zsh.script(name, completeCommandName)
+        val dir              = zshCompletionWorkingDir(options.output, completionsWorkingDirectory)
         val completionScriptDest = dir.resolve(s"_$name")
         val needsWrite = !FileOps.exists(completionScriptDest) ||
           FileOps.readFile(completionScriptDest) != completionScript
@@ -299,7 +309,7 @@ abstract class CommandsEntryPoint extends CommandsEntryPointLike[Command[_]] {
     }
 
     if (options.env)
-      println(rcScript)
+      printLine(rcScript)
     else {
       val rcFile = format match {
         case Fish.id | Fish.shellName =>
@@ -324,7 +334,7 @@ abstract class CommandsEntryPoint extends CommandsEntryPointLike[Command[_]] {
     completionsWorkingDirectory: Option[String],
     options: CompletionsUninstallOptions
   ): Unit = {
-    val name = options.name.getOrElse(Paths.get(progName).getFileName.toString)
+    val name = options.name.getOrElse(defaultCompletionsName)
 
     val rcFiles = options.rcFile
       .map(file => Seq(Paths.get(file)))
@@ -332,8 +342,9 @@ abstract class CommandsEntryPoint extends CommandsEntryPointLike[Command[_]] {
       .filter(FileOps.exists(_))
 
     val maybeDelete = Seq(
-      zshCompletionWorkingDir(options.output).resolve(s"_$name"),
-      fishRcFile(name)
+      zshCompletionWorkingDir(options.output, completionsWorkingDirectory).resolve(s"_$name"),
+      // where completionsInstall writes the fish script
+      options.output.map(Paths.get(_).resolve(s"$name.fish")).getOrElse(fishRcFile(name))
     )
 
     for (rcFile <- rcFiles) {
@@ -355,6 +366,34 @@ abstract class CommandsEntryPoint extends CommandsEntryPointLike[Command[_]] {
         if (deleted)
           printLine(s"Removed $f", toStderr = true)
       }
+  }
+
+  // Parses the options of completions install / uninstall, printing and exiting via the
+  // printLine and exit methods of this class (unlike CaseApp.process)
+  private def processCompletionsOptions[T](subCommand: String, args: Seq[String])(implicit
+    parser: Parser[T],
+    help: Help[T]
+  ): T = {
+    val outer       = this
+    var resultOpt   = Option.empty[T]
+    val commandName = (progName +: completionsCommandName :+ subCommand).mkString(" ")
+    val app = new CaseApp[T] {
+      override def exit(code: Int): Nothing = outer.exit(code)
+      override def printLine(line: String, toStderr: Boolean): Unit =
+        outer.printLine(line, toStderr)
+      def run(options: T, remainingArgs: RemainingArgs): Unit =
+        if (remainingArgs.all.nonEmpty) {
+          printLine(
+            s"Unexpected arguments passed to $commandName: ${remainingArgs.all.mkString(" ")}",
+            toStderr = true
+          )
+          exit(1)
+        }
+        else
+          resultOpt = Some(options)
+    }
+    app.main(commandName, args.toArray)
+    resultOpt.getOrElse(sys.error("should not happen"))
   }
 
   /** Runs the `completions` command, with the arguments that follow its name
@@ -380,12 +419,10 @@ abstract class CommandsEntryPoint extends CommandsEntryPointLike[Command[_]] {
 
     args match {
       case Array("install", args0 @ _*) =>
-        val (options, rem) = CaseApp.process[CompletionsInstallOptions](args0)
-        if (rem.all.nonEmpty)
-          sys.error(s"Unexpected arguments passed to completions install: ${rem.all.mkString(" ")}")
+        val options = processCompletionsOptions[CompletionsInstallOptions]("install", args0)
         completionsInstall(completionsWorkingDirectory, options)
       case Array("uninstall", args0 @ _*) =>
-        val (options, rem) = CaseApp.process[CompletionsUninstallOptions](args0)
+        val options = processCompletionsOptions[CompletionsUninstallOptions]("uninstall", args0)
         completionsUninstall(completionsWorkingDirectory, options)
       case Array(format, dest) =>
         val script0 = script(format)
@@ -427,9 +464,21 @@ abstract class CommandsEntryPoint extends CommandsEntryPointLike[Command[_]] {
     completeMainHook(args)
     args match {
       case Array(format, indexStr, userArgs @ _*) =>
-        val index          = indexStr.toInt - 2 // -1 for argv[0], and -1 as indices start at 1
+        val index0 =
+          try indexStr.toInt
+          catch {
+            case _: NumberFormatException =>
+              printLine(s"Invalid index: '$indexStr'", toStderr = true)
+              completePrintInstructions(toStderr = true)
+              exit(1)
+          }
+        val index          = index0 - 2 // -1 for argv[0], and -1 as indices start at 1
         val prefix: String = userArgs.applyOrElse(index + 1, (_: Int) => "")
-        val items = complete(userArgs.toList.drop(1), index)
+        // nothing to complete for the program name itself (or before it)
+        val items0 =
+          if (index < 0) Nil
+          else complete(userArgs.toList.drop(1), index)
+        val items = items0
           .flatMap { item =>
             val values = item.values.filter(_.startsWith(prefix))
             if (values.isEmpty) Nil
