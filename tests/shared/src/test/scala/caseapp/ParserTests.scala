@@ -234,5 +234,21 @@ object ParserTests extends TestSuite {
           assert(false)
       }
     }
+
+    test("flags span one argument") {
+      import caseapp.core.argparser.{FlagAccumulatorArgParser, FlagArgParser}
+      val flag = FlagArgParser[(Int, Int)]("flag", (_, idx, span) => Right((idx, span)))
+      val acc = FlagAccumulatorArgParser[List[(Int, Int)]](
+        "acc",
+        (prev, idx, span, _) => Right(prev.getOrElse(Nil) :+ ((idx, span)))
+      )
+      val parser =
+        StandardArgument[(Int, Int)](Arg("flag"), flag, () => Some((-1, -1))) ::
+          StandardArgument[List[(Int, Int)]](Arg("acc"), acc, () => Some(Nil)) ::
+          NilParser
+      val res      = parser.toTuple.parse(Seq("--flag", "a", "--acc", "b", "--acc"))
+      val expected = Right((((0, 1), List((2, 1), (4, 1))), Seq("a", "b")))
+      assert(res == expected)
+    }
   }
 }

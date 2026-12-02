@@ -22,7 +22,8 @@ import dataclass.data
     span: Int,
     value: String
   ): (Consumed, Either[Error, T]) =
-    (Consumed(false), parse(current, index, span, None))
+    // value isn't consumed, so the flag only spans one argument
+    (Consumed(false), parse(current, index, 1, None))
 
   override def apply(current: Option[T], index: Int): Either[Error, T] =
     parse(current, index, 1, None)
