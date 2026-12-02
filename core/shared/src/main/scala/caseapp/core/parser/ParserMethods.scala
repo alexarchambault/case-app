@@ -194,29 +194,43 @@ trait ParserMethods[+T] { parser: Parser[T @Internal.uncheckedVarianceScala2] =>
     ignoreUnrecognized: Boolean
   ): (Either[(Error, Either[D, T]), T], RemainingArgs, List[Step]) = {
 
-    def runHelper(
-      current: D,
-      args: List[String],
-      extraArgsReverse: List[Indexed[String]],
-      reverseSteps: List[Step],
-      index: Int
-    ): (Either[(Error, Either[D, T]), T], RemainingArgs, List[Step]) =
-      helper(current, args, extraArgsReverse, reverseSteps, index)
+    // Combines errors, flattening SeveralErrors (Error#append is quadratic with many errors)
+    def combine(errors: List[Error]): Error = {
+      val simpleErrors = errors.flatMap {
+        case e: Error.SimpleError   => List(e)
+        case e: Error.SeveralErrors => e.head :: e.tail.toList
+      }
+      if (simpleErrors.tail.isEmpty) simpleErrors.head
+      else Error.SeveralErrors(simpleErrors.head, simpleErrors.tail.toVector)
+    }
 
+    // errorsReverse: errors of the arguments parsed so far, in reverse order. Accumulating them
+    // here, rather than combining them after recursive calls, keeps helper tail-recursive, so that
+    // many erroneous arguments don't overflow the stack.
     @tailrec
     def helper(
       current: D,
       args: List[String],
       extraArgsReverse: List[Indexed[String]],
       reverseSteps: List[Step],
-      index: Int
+      index: Int,
+      errorsReverse: List[Error]
     ): (Either[(Error, Either[D, T]), T], RemainingArgs, List[Step]) = {
+
+      def result = {
+        val res = get(current)
+          .left.map((_, Left(current)))
+        if (errorsReverse.isEmpty) res
+        else
+          res match {
+            case Left((err, state)) => Left((combine((err :: errorsReverse).reverse), state))
+            case Right(t)           => Left((combine(errorsReverse.reverse), Right(t)))
+          }
+      }
 
       def done = {
         val remArgs = RemainingArgs(extraArgsReverse.reverse, Nil)
-        val res = get(current)
-          .left.map((_, Left(current)))
-        (res, remArgs, reverseSteps.reverse)
+        (result, remArgs, reverseSteps.reverse)
       }
 
       def stopParsing(tailArgs: List[String]) = {
@@ -226,44 +240,15 @@ trait ParserMethods[+T] { parser: Parser[T @Internal.uncheckedVarianceScala2] =>
             RemainingArgs(extraArgsReverse.reverse ::: Indexed.list(args, index), Nil)
           else
             RemainingArgs(extraArgsReverse.reverse, Indexed.seq(tailArgs, index + 1))
-        val res = get(current)
-          .left.map((_, Left(current)))
         val reverseSteps0 = Step.DoubleDash(index) :: reverseSteps
-        (res, remArgs, reverseSteps0.reverse)
+        (result, remArgs, reverseSteps0.reverse)
       }
 
-      def unrecognized(headArg: String, tailArgs: List[String]) =
-        if (stopAtFirstUnrecognized) {
-          // extraArgsReverse should be empty anyway here
-          val remArgs = RemainingArgs(extraArgsReverse.reverse ::: Indexed.list(args, index), Nil)
-          val res = get(current)
-            .left.map((_, Left(current)))
-          val reverseSteps0 = Step.FirstUnrecognized(index, isOption = true) :: reverseSteps
-          (res, remArgs, reverseSteps0.reverse)
-        }
-        else {
-          val err = Error.UnrecognizedArgument(headArg)
-          val (remaining, remArgs, steps) = runHelper(
-            current,
-            tailArgs,
-            extraArgsReverse,
-            Step.Unrecognized(index, err) :: reverseSteps,
-            index + 1
-          )
-          val res = Left((
-            remaining.fold(t => err.append(t._1), _ => err),
-            remaining.fold(_._2, Right(_))
-          ))
-          (res, remArgs, steps)
-        }
-
-      def stoppingAtUnrecognized = {
+      def stopAtUnrecognized(isOption: Boolean) = {
         // extraArgsReverse should be empty anyway here
         val remArgs = RemainingArgs(extraArgsReverse.reverse ::: Indexed.list(args, index), Nil)
-        val res = get(current)
-          .left.map((_, Left(current)))
-        val reverseSteps0 = Step.FirstUnrecognized(index, isOption = false) :: reverseSteps
-        (res, remArgs, reverseSteps0.reverse)
+        val reverseSteps0 = Step.FirstUnrecognized(index, isOption = isOption) :: reverseSteps
+        (result, remArgs, reverseSteps0.reverse)
       }
 
       args match {
@@ -280,19 +265,32 @@ trait ParserMethods[+T] { parser: Parser[T @Internal.uncheckedVarianceScala2] =>
                     tailArgs,
                     Indexed(index, 1, headArg) :: extraArgsReverse,
                     Step.IgnoredUnrecognized(index) :: reverseSteps,
-                    index + 1
+                    index + 1,
+                    errorsReverse
                   )
-                else
-                  unrecognized(headArg, tailArgs)
+                else if (stopAtFirstUnrecognized)
+                  stopAtUnrecognized(isOption = true)
+                else {
+                  val err = Error.UnrecognizedArgument(headArg)
+                  helper(
+                    current,
+                    tailArgs,
+                    extraArgsReverse,
+                    Step.Unrecognized(index, err) :: reverseSteps,
+                    index + 1,
+                    err :: errorsReverse
+                  )
+                }
               else if (stopAtFirstUnrecognized)
-                stoppingAtUnrecognized
+                stopAtUnrecognized(isOption = false)
               else
                 helper(
                   current,
                   tailArgs,
                   Indexed(index, 1, headArg) :: extraArgsReverse,
                   Step.StandardArgument(index) :: reverseSteps,
-                  index + 1
+                  index + 1,
+                  errorsReverse
                 )
 
             case Right(Some((newC, matchedArg, newArgs))) =>
@@ -309,29 +307,26 @@ trait ParserMethods[+T] { parser: Parser[T @Internal.uncheckedVarianceScala2] =>
                 newArgs.toList,
                 extraArgsReverse,
                 Step.MatchedOption(index, consumed0, matchedArg) :: reverseSteps,
-                index + consumed0
+                index + consumed0,
+                errorsReverse
               )
 
             case Left((msg, matchedArg, rem)) =>
               val consumed0 = Parser.consumed(args, rem)
               assert(consumed0 > 0)
-              val (remaining, remArgs, steps) = runHelper(
+              helper(
                 current,
                 rem,
                 extraArgsReverse,
                 Step.ErroredOption(index, consumed0, matchedArg, msg) :: reverseSteps,
-                index + consumed0
+                index + consumed0,
+                msg :: errorsReverse
               )
-              val res = Left((
-                remaining.fold(errs => msg.append(errs._1), _ => msg),
-                remaining.fold(_._2, Right(_))
-              ))
-              (res, remArgs, steps)
           }
       }
     }
 
-    helper(init, args.toList, Nil, Nil, 0)
+    helper(init, args.toList, Nil, Nil, 0, Nil)
   }
 
   /** Computes completions for the argument at index `index` in `args`

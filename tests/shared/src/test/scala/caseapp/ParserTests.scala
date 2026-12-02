@@ -217,5 +217,22 @@ object ParserTests extends TestSuite {
       assert(indices == expected)
       assert(steps.last == Parser.Step.DoubleDash(5))
     }
+
+    test("many errors") {
+      case class Helper(n: Int = 0)
+      val parser = (Argument[Int](Arg("n")) :: NilParser).to[Helper]
+      val count  = 100000
+      val args   = Seq.fill(count)(Seq("--unknown", "-n", "a")).flatten
+      parser.parse(args) match {
+        case Left(e: Error.SeveralErrors) =>
+          // the last error being the one of the missing -n value
+          assert(e.tail.length == 2 * count)
+          assert(e.tail.last.isInstanceOf[Error.RequiredOptionNotSpecified])
+          assert(e.head == Error.UnrecognizedArgument("--unknown"))
+          assert(e.tail.head.isInstanceOf[Error.ParsingArgument])
+        case other =>
+          assert(false)
+      }
+    }
   }
 }
