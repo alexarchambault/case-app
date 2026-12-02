@@ -77,6 +77,17 @@ object CompletionTests extends TestSuite {
 
     test("argument value") {
       import CompletionDefinitions.ArgCompletion._
+      test("with =") {
+        val res = App.complete(Seq("-n", "32", "--value="), 2)
+        val expected = List(
+          CompletionItem("--value=32000", None, Nil),
+          CompletionItem("--value=32001", None, Nil),
+          CompletionItem("--value=32002", None, Nil)
+        )
+        assert(res == expected)
+        val res0 = App.complete(Seq("-n", "32", "-V=3"), 2).map(_.value)
+        assert(res0 == List("-V=32000", "-V=32001", "-V=32002"))
+      }
       test {
         val res = App.complete(Seq("-"), 0)
         val expected = List(

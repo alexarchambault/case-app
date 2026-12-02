@@ -367,6 +367,26 @@ trait ParserMethods[+T] { parser: Parser[T @Internal.uncheckedVarianceScala2] =>
 
     val value = args0(index)
 
+    // Completes the value of options passed like --foo=value
+    def optionEqValueOrName(arg: Arg): List[CompletionItem] = {
+      val optionEqOpt =
+        if (arg.isFlag) None
+        else arg.options(defaultNameFormatter).map(_ + "=").find(value.startsWith)
+      optionEqOpt match {
+        case Some(optionEq) =>
+          completer
+            .optionValue(arg, value.stripPrefix(optionEq), stateOpt, remArgs)
+            .map { item =>
+              item.copy(
+                value = optionEq + item.value,
+                extraValues = item.extraValues.map(optionEq + _)
+              )
+            }
+        case None =>
+          completer.optionName(value, stateOpt, remArgs)
+      }
+    }
+
     stepOpt match {
       case None =>
         val isAfterDoubleDash = steps.lastOption.exists {
@@ -389,8 +409,8 @@ trait ParserMethods[+T] { parser: Parser[T @Internal.uncheckedVarianceScala2] =>
         step match {
           case Step.DoubleDash(_) =>
             completer.optionName(value, stateOpt, remArgs)
-          case Step.ErroredOption(_, _, _, _) if shift == 0 =>
-            completer.optionName(value, stateOpt, remArgs)
+          case Step.ErroredOption(_, _, arg, _) if shift == 0 =>
+            optionEqValueOrName(arg)
           case Step.ErroredOption(_, consumed, arg, _) if consumed == 2 && shift == 1 =>
             completer.optionValue(arg, value, stateOpt, remArgs)
           case Step.ErroredOption(_, _, _, _) =>
@@ -408,8 +428,8 @@ trait ParserMethods[+T] { parser: Parser[T @Internal.uncheckedVarianceScala2] =>
             completer.optionName(value, stateOpt, remArgs)
           case Step.StandardArgument(idx) if value == "-" =>
             completer.optionName(value, stateOpt, remArgs)
-          case Step.MatchedOption(_, consumed, arg) if shift == 0 =>
-            completer.optionName(value, stateOpt, remArgs)
+          case Step.MatchedOption(_, _, arg) if shift == 0 =>
+            optionEqValueOrName(arg)
           case Step.MatchedOption(_, consumed, arg) if consumed == 2 && shift == 1 =>
             completer.optionValue(arg, value, stateOpt, remArgs)
           case Step.MatchedOption(_, _, _) =>

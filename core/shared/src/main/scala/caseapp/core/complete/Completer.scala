@@ -28,7 +28,10 @@ trait Completer[-T] { self =>
   /** Completes an option name (an argument starting with `-`) */
   def optionName(prefix: String, state: Option[T], args: RemainingArgs): List[CompletionItem]
 
-  /** Completes the value of option `arg`, when passed as a separate argument (`--foo value`) */
+  /** Completes the value of option `arg`, passed as a separate argument (`--foo value`), or after
+    * `=` (`--foo=value`, `prefix` being then what follows `=`, which is added back to the returned
+    * items)
+    */
   def optionValue(
     arg: Arg,
     prefix: String,
