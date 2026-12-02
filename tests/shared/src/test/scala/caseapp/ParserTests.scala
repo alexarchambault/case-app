@@ -267,5 +267,14 @@ object ParserTests extends TestSuite {
         Formatter.DefaultNameFormatter
       )))
     }
+
+    test("consumed") {
+      val args = List("a", "b", "c", "d")
+      assert(Parser.consumed(args, args.drop(1)) == 1)
+      assert(Parser.consumed(args, args.drop(3)) == 3)
+      assert(Parser.consumed(args, Nil) == 4)
+      // not a tail of args
+      assert(Parser.consumed(args, List("x")) == 3)
+    }
   }
 }
