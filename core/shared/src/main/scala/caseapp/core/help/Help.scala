@@ -227,25 +227,31 @@ import caseapp.HelpMessage
       val filteredArgs =
         if (showHidden) format.filterArgsWhenShowHidden.map(args.filter).getOrElse(args)
         else format.filterArgs.map(args.filter).getOrElse(args)
-      val groupedArgs  = filteredArgs.groupBy(_.group.fold("")(_.name))
-      val groups       = format.sortGroupValues(groupedArgs.toVector, showHidden)
-      val sortedGroups = groups.filter(_._1.nonEmpty) ++ groupedArgs.get("").toSeq.map("" -> _)
-      for {
-        ((groupName, groupArgs), groupIdx) <- sortedGroups.zipWithIndex
-        argsAndDescriptions = Table(Help.optionsTable(
-          groupArgs,
-          format,
-          nameFormatter,
-          showHidden
-        ).toVector.map(_.toVector))
-        if argsAndDescriptions.lines.nonEmpty
-      } {
+      val groupedArgs = filteredArgs.groupBy(_.group.fold("")(_.name))
+      val groups      = format.sortGroupValues(groupedArgs.toVector, showHidden)
+      // options with no group come last (if their "group" isn't hidden)
+      val sortedGroups = groups.filter(_._1.nonEmpty) ++ groups.filter(_._1.isEmpty)
+      // leaving out groups with nothing to show (like groups with only hidden options) before
+      // numbering them, so that they don't affect how the others are printed
+      val tables = sortedGroups
+        .map {
+          case (groupName, groupArgs) =>
+            val table = Table(Help.optionsTable(
+              groupArgs,
+              format,
+              nameFormatter,
+              showHidden
+            ).toVector.map(_.toVector))
+            (groupName, table)
+        }
+        .filter(_._2.lines.nonEmpty)
+      for (((groupName, argsAndDescriptions), groupIdx) <- tables.zipWithIndex) {
         if (groupIdx > 0) {
           b.append(format.newLine)
           b.append(format.newLine)
         }
         if (groupName.isEmpty)
-          if (groups.length > 1)
+          if (tables.length > 1)
             b.append("Other options:")
           else
             b.append("Options:")

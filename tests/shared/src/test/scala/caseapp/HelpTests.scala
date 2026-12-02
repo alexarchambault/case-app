@@ -711,6 +711,55 @@ object HelpTests extends TestSuite {
         checkLines(message, expectedMessage)
       }
     }
+
+    test("groups with only hidden options") {
+      val help = Help[Options]().copy(
+        args = Seq(
+          Arg("aa").copy(noHelp = true, isFlag = true, group = Some(Group("A"))),
+          Arg("bb").copy(isFlag = true, group = Some(Group("B"))),
+          Arg("cc").copy(isFlag = true)
+        ),
+        progName = "prog"
+      )
+      val message = help.help(format)
+      val expected =
+        """Usage: prog [options]
+          |
+          |B options:
+          |  --bb
+          |
+          |Other options:
+          |  --cc""".stripMargin
+      checkLines(message, expected)
+      assert(!message.contains("\n\n\n"))
+
+      test("only ungrouped visible") {
+        val message0 = help.copy(args = help.args.filter(_.name.name != "bb")).help(format)
+        val expected0 =
+          """Usage: prog [options]
+            |
+            |Options:
+            |  --cc""".stripMargin
+        checkLines(message0, expected0)
+      }
+    }
+
+    test("hide ungrouped options") {
+      val help = Help[Options]().copy(
+        args = Seq(
+          Arg("bb").copy(isFlag = true, group = Some(Group("B"))),
+          Arg("cc").copy(isFlag = true)
+        ),
+        progName = "prog"
+      )
+      val message = help.help(format.copy(hiddenGroups = Some(Seq(""))))
+      val expected =
+        """Usage: prog [options]
+          |
+          |B options:
+          |  --bb""".stripMargin
+      checkLines(message, expected)
+    }
   }
 
 }
