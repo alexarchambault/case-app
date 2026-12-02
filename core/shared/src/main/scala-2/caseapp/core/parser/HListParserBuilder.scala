@@ -159,6 +159,8 @@ object HListParserBuilder extends LowPriorityHListParserBuilder {
   implicit def hconsRecursive[
     K <: Symbol,
     H,
+    GH <: Option[Group],
+    HH <: Option[Hidden],
     T <: HList,
     PT <: HList,
     DT <: HList,
@@ -178,8 +180,8 @@ object HListParserBuilder extends LowPriorityHListParserBuilder {
     Nil.type :: NT,
     None.type :: VT,
     None.type :: MT,
-    None.type :: GT,
-    None.type :: HT,
+    GH :: GT,
+    HH :: HT,
     Nil.type :: TT,
     Some[Recurse] :: RT,
     headParser.value.D :: PT
@@ -197,7 +199,15 @@ object HListParserBuilder extends LowPriorityHListParserBuilder {
         recurse.tail
       )
 
-      RecursiveConsParser(headParser.value, tailParser, recurse.head.value)
+      val headDefault = () => default0().head
+      val fieldParser = new RecurseFieldParser[H, headParser.value.D](
+        headParser.value,
+        headDefault,
+        groups.head,
+        noHelp.head.nonEmpty
+      )
+
+      RecursiveConsParser(fieldParser, tailParser, recurse.head.value)
         .mapHead(field[K](_))
     }
 }
