@@ -73,23 +73,16 @@ abstract class CaseApp[T](implicit val parser0: Parser[T], val messages: Help[T]
   def help: Help[T] = messages
 
   /** [[help]], formatting option names with [[nameFormatter]], like [[parser]] does */
-  private def formattedHelp: Help[T] = {
-    val help0 = help
-    if (help0.nameFormatter == nameFormatter) help0
-    else help0.copy(nameFormatter = nameFormatter)
-  }
+  private def formattedHelp: Help[T] =
+    AppSupport.formattedHelp(help, nameFormatter)
 
   /** Parser for `T`, with [[nameFormatter]], [[ignoreUnrecognized]], and
     * [[stopAtFirstUnrecognized]] applied to it
     *
     * Help options are added to it in `main`, depending on [[hasHelp]] and [[hasFullHelp]].
     */
-  def parser: Parser[T] = {
-    val p = parser0.nameFormatter(nameFormatter)
-    // both can be enabled at the same time
-    val p0 = if (ignoreUnrecognized) p.ignoreUnrecognized else p
-    if (stopAtFirstUnrecognized) p0.stopAtFirstUnrecognized else p0
-  }
+  def parser: Parser[T] =
+    AppSupport.parser(parser0, nameFormatter, ignoreUnrecognized, stopAtFirstUnrecognized)
 
   /** Completer used by [[complete]]
     *
@@ -203,14 +196,8 @@ abstract class CaseApp[T](implicit val parser0: Parser[T], val messages: Help[T]
     * [[hasFullHelp]] added to it, with [[name]] as program name, and with option names formatted
     * with [[nameFormatter]]
     */
-  lazy val finalHelp: Help[_] = {
-    val h =
-      if (hasFullHelp) formattedHelp.withFullHelp
-      else if (hasHelp) formattedHelp.withHelp
-      else formattedHelp
-    if (name == h.progName) h
-    else h.copy(progName = name)
-  }
+  lazy val finalHelp: Help[_] =
+    AppSupport.finalHelp(formattedHelp, hasHelp, hasFullHelp, name)
 
   /** Called when `--help-full` is passed, if [[hasFullHelp]] is `true`
     *

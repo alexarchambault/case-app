@@ -1,6 +1,7 @@
 package caseapp.catseffect
 
 import caseapp.core.Error
+import caseapp.core.app.AppSupport
 import caseapp.core.help.{Help, HelpFormat, WithFullHelp, WithHelp}
 import caseapp.core.parser.Parser
 import caseapp.core.RemainingArgs
@@ -52,21 +53,12 @@ abstract class IOCaseApp[T](implicit val parser0: Parser[T], val messages: Help[
   def help: Help[T] = messages
 
   /** [[help]], formatting option names with [[nameFormatter]], like [[parser]] does */
-  private def formattedHelp: Help[T] = {
-    val help0 = help
-    if (help0.nameFormatter == nameFormatter) help0
-    else help0.copy(nameFormatter = nameFormatter)
-  }
+  private def formattedHelp: Help[T] =
+    AppSupport.formattedHelp(help, nameFormatter)
 
   /** Help messages actually printed, see [[caseapp.core.app.CaseApp.finalHelp]] */
-  lazy val finalHelp: Help[_] = {
-    val h =
-      if (hasFullHelp) formattedHelp.withFullHelp
-      else if (hasHelp) formattedHelp.withHelp
-      else formattedHelp
-    if (name == h.progName) h
-    else h.copy(progName = name)
-  }
+  lazy val finalHelp: Help[_] =
+    AppSupport.finalHelp(formattedHelp, hasHelp, hasFullHelp, name)
 
   /** Format of the help messages, see [[caseapp.core.app.CaseApp.helpFormat]] */
   def helpFormat: HelpFormat =
@@ -76,12 +68,8 @@ abstract class IOCaseApp[T](implicit val parser0: Parser[T], val messages: Help[
     if (progName.isEmpty) finalHelp else finalHelp.copy(progName = progName)
 
   /** Parser for `T`, see [[caseapp.core.app.CaseApp.parser]] */
-  def parser: Parser[T] = {
-    val p = parser0.nameFormatter(nameFormatter)
-    // both can be enabled at the same time
-    val p0 = if (ignoreUnrecognized) p.ignoreUnrecognized else p
-    if (stopAtFirstUnrecognized) p0.stopAtFirstUnrecognized else p0
-  }
+  def parser: Parser[T] =
+    AppSupport.parser(parser0, nameFormatter, ignoreUnrecognized, stopAtFirstUnrecognized)
 
   /** Runs the application, once the arguments have been successfully parsed
     *
