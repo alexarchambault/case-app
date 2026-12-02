@@ -228,7 +228,7 @@ trait ParserMethods[+T] { parser: Parser[T @Internal.uncheckedVarianceScala2] =>
             RemainingArgs(extraArgsReverse.reverse, Indexed.seq(tailArgs, index + 1))
         val res = get(current)
           .left.map((_, Left(current)))
-        val reverseSteps0 = Step.DoubleDash(index) :: reverseSteps.reverse
+        val reverseSteps0 = Step.DoubleDash(index) :: reverseSteps
         (res, remArgs, reverseSteps0.reverse)
       }
 

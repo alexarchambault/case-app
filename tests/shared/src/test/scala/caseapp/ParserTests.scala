@@ -200,5 +200,22 @@ object ParserTests extends TestSuite {
         assert(res == expected)
       }
     }
+
+    test("steps before --") {
+      case class Helper(n: Int = 0, value: String = "")
+      val parser =
+        Argument[Int](Arg("n")) ::
+          Argument[String](Arg("value")) ::
+          NilParser
+      val (_, _, steps) = parser.to[Helper].scan(
+        Seq("-n", "2", "other", "--value", "foo", "--", "after"),
+        stopAtFirstUnrecognized = false,
+        ignoreUnrecognized = false
+      )
+      val indices  = steps.map(_.index)
+      val expected = List(0, 2, 3, 5)
+      assert(indices == expected)
+      assert(steps.last == Parser.Step.DoubleDash(5))
+    }
   }
 }
