@@ -89,5 +89,12 @@ object Scala3DerivationTests extends TestSuite {
       val res = Parser[Generic[String]].parse(Seq("--value", "b")).map(_._1)
       assert(res == Right(Generic("b", 1)))
     }
+
+    test("help of WithHelp") {
+      val help = summon[Help[caseapp.core.help.WithHelp[LocalDerivedOptions]]]
+      assert(help.appName == "Local app")
+      assert(help.progName == Help[LocalDerivedOptions].progName)
+      assert(help.args.map(_.name.name) == Seq("usage", "help", "foo"))
+    }
   }
 }
