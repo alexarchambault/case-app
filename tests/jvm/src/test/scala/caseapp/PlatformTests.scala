@@ -20,6 +20,13 @@ object PlatformTests extends TestSuite {
   ] =
     CaseApp.parseWithHelp[WithCalendar] _
 
+  final case class WithJavaTime(
+    date: Option[java.time.LocalDate] = None,
+    dateTime: Option[java.time.LocalDateTime] = None,
+    instant: Option[java.time.Instant] = None,
+    duration: Option[java.time.Duration] = None
+  )
+
   final case class WithPath(
     path: Path
   )
@@ -61,6 +68,29 @@ object PlatformTests extends TestSuite {
       }
       val results = Await.result(Future.sequence(futures), Duration.Inf).flatten
       assert(results.forall(identity))
+    }
+
+    test("parse java.time values") {
+      import java.time._
+      val res = Parser[WithJavaTime].parse(Seq(
+        "--date",
+        "2024-01-31",
+        "--date-time",
+        "2024-01-31T10:15:30",
+        "--instant",
+        "2024-01-31T10:15:30Z",
+        "--duration",
+        "PT15M"
+      )).map(_._1)
+      val expected = WithJavaTime(
+        Some(LocalDate.of(2024, 1, 31)),
+        Some(LocalDateTime.of(2024, 1, 31, 10, 15, 30)),
+        Some(Instant.parse("2024-01-31T10:15:30Z")),
+        Some(Duration.ofMinutes(15))
+      )
+      assert(res == Right(expected))
+      for (args <- Seq(Seq("--date", "2024-02-30"), Seq("--duration", "15 minutes")))
+        assert(Parser[WithJavaTime].parse(args).isLeft)
     }
 
     test("parse a path") {
