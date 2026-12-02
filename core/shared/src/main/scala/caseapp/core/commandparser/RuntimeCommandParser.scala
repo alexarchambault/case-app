@@ -125,7 +125,7 @@ object RuntimeCommandParser {
                   if (idx < 0) Int.MaxValue else idx
                 }
                 val words       = values.map(_._1).sortBy(word => (rank(word), word))
-                val description = app.messages.helpMessage.map(_.message)
+                val description = app.help.helpMessage.map(_.message)
                 (words, description, hidden)
             }
           val prefixItems = withoutCommand.map {

@@ -51,12 +51,19 @@ abstract class IOCaseApp[T](implicit val parser0: Parser[T], val messages: Help[
   /** Help messages for `T`, before the help options are added to it */
   def help: Help[T] = messages
 
+  /** [[help]], formatting option names with [[nameFormatter]], like [[parser]] does */
+  private def formattedHelp: Help[T] = {
+    val help0 = help
+    if (help0.nameFormatter == nameFormatter) help0
+    else help0.copy(nameFormatter = nameFormatter)
+  }
+
   /** Help messages actually printed, see [[caseapp.core.app.CaseApp.finalHelp]] */
   lazy val finalHelp: Help[_] = {
     val h =
-      if (hasFullHelp) messages.withFullHelp
-      else if (hasHelp) messages.withHelp
-      else messages
+      if (hasFullHelp) formattedHelp.withFullHelp
+      else if (hasHelp) formattedHelp.withHelp
+      else formattedHelp
     if (name == h.progName) h
     else h.copy(progName = name)
   }
