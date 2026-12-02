@@ -760,6 +760,31 @@ object HelpTests extends TestSuite {
           |  --bb""".stripMargin
       checkLines(message, expected)
     }
+
+    test("ungrouped commands come last") {
+      val entryPoint = new CommandsEntryPoint {
+        def progName = "foo"
+        def commands = Seq(First, CommandGroups.Second)
+      }
+      val help = entryPoint.help.help(format)
+      assert(help.endsWith(
+        """Bb commands:
+          |  second
+          |
+          |Other commands:
+          |  first""".stripMargin
+      ))
+    }
+
+    test("only hidden commands") {
+      val entryPoint = new CommandsEntryPoint {
+        def progName = "foo"
+        def commands = Seq(HiddenCommands.First)
+      }
+      val help = entryPoint.help.help(format)
+      assert(!help.endsWith(format.newLine + format.newLine))
+      assert(!help.contains("commands:"))
+    }
   }
 
 }
