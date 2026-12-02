@@ -44,9 +44,9 @@ object Fish {
     val b       = new StringBuilder
     for (item <- items; value <- item.values) {
       b.append(escape(value))
-      for (desc <- item.description) {
+      for (desc <- item.description.map(escape).filter(_.nonEmpty)) {
         b.append("\t")
-        b.append(escape(desc))
+        b.append(desc)
       }
       b.append(newLine)
     }

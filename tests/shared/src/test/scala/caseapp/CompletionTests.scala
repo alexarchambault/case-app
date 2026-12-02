@@ -348,5 +348,15 @@ object CompletionTests extends TestSuite {
       assert(Zsh.hashString(-1) == "4294967295")
       assert(Zsh.hashString(12) == "12")
     }
+
+    test("fish empty descriptions") {
+      val items = List(
+        CompletionItem("a", Some(""), Nil),
+        CompletionItem("b", Some("\nsecond line"), Nil),
+        CompletionItem("c", Some("desc"), Nil)
+      )
+      val nl = System.lineSeparator()
+      assert(Fish.print(items) == s"a${nl}b${nl}c\tdesc$nl")
+    }
   }
 }
