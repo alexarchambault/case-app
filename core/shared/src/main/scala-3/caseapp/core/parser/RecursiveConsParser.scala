@@ -28,6 +28,9 @@ case class RecursiveConsParser[H, T <: Tuple](
         d.head,
         Formatter.addRecursePrefix(recurse, nameFormatter)
       )
+      .left.map {
+        case (err, arg, rem) => (err, arg.withRecursePrefix(recurse.prefix), rem)
+      }
       .flatMap {
         case None =>
           tailParser
@@ -36,11 +39,11 @@ case class RecursiveConsParser[H, T <: Tuple](
               case (t, arg, args) => (d.head *: t, arg, args)
             })
         case Some((h, arg, args)) =>
-          Right(Some(h *: d.tail, arg, args))
+          Right(Some(h *: d.tail, arg.withRecursePrefix(recurse.prefix), args))
       }
 
   def get(d: D, nameFormatter: Formatter[Name]): Either[Error, H *: T] = {
-    val maybeHead = headParser.get(d.head, nameFormatter)
+    val maybeHead = headParser.get(d.head, Formatter.addRecursePrefix(recurse, nameFormatter))
     val maybeTail = tailParser.get(d.tail, nameFormatter)
 
     (maybeHead, maybeTail) match {
@@ -51,7 +54,7 @@ case class RecursiveConsParser[H, T <: Tuple](
     }
   }
 
-  val args = headParser.args ++ tailParser.args
+  val args = headParser.args.map(_.withRecursePrefix(recurse.prefix)) ++ tailParser.args
 
   def mapHead[I](f: H => I): Parser[I *: T] =
     map { l =>

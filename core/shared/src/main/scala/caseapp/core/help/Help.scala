@@ -130,7 +130,7 @@ import caseapp.HelpMessage
 
   /** Arguments sharing an option name, by option name */
   def duplicates: Map[String, Seq[Arg]] = {
-    val pairs = args.flatMap(a => a.names.map(n => n.option(nameFormatter) -> a))
+    val pairs = args.flatMap(a => a.options(nameFormatter).map(_ -> a))
     pairs
       .groupBy(_._1)
       .mapValues(_.map(_._2))
@@ -286,7 +286,7 @@ object Help extends HelpCompanion {
     args
       .collect {
         case arg if showHidden || !arg.noHelp =>
-          val names = arg.names.distinct
+          val names = arg.options(nameFormatter).distinct
 
           // FIXME Flags that accept no value are not given the right help message here
           val valueDescription = arg
@@ -296,7 +296,7 @@ object Help extends HelpCompanion {
           val message = arg.helpMessage.map(Help.TB + _.message)
 
           val usage =
-            s"${Help.WW}${names.map(_.option(nameFormatter)) mkString " | "}  ${valueDescription.map(_.message).mkString}"
+            s"${Help.WW}${names mkString " | "}  ${valueDescription.map(_.message).mkString}"
 
           (usage :: message.toList).mkString(Help.NL)
       }
@@ -322,7 +322,7 @@ object Help extends HelpCompanion {
       }
 
       val sortedNames = namesToShow
-        .map(name => format.option(name.option(nameFormatter)))
+        .map(name => format.option(name.option(arg.nameFormatter(nameFormatter))))
         .groupBy(_.length)
         .toVector
         .sortBy(_._1)
