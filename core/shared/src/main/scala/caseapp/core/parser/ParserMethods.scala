@@ -361,8 +361,6 @@ trait ParserMethods[+T] { parser: Parser[T @Internal.uncheckedVarianceScala2] =>
     assert(index >= 0)
     assert(index < args0.length)
 
-    val prefix = args0(index)
-
     val stepOpt = steps.find { step =>
       step.index <= index && index < step.index + step.consumed
     }

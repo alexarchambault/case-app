@@ -799,6 +799,18 @@ object HelpTests extends TestSuite {
         .mkString(Help.NL)
       assert(message == expected)
     }
+
+    test("ragged tables") {
+      import caseapp.core.help.Table
+      import caseapp.core.util.fansi
+      val table = Table(Vector(
+        Seq[fansi.Str]("a"),
+        Seq[fansi.Str]("bbb", "c", "dd")
+      ))
+      assert(table.widths == Seq(3, 1, 2))
+      val rendered = table.render(" ", "", "\n", Vector(3))
+      assert(rendered == "a\nbbb c dd")
+    }
   }
 
 }

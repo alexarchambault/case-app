@@ -6,9 +6,9 @@ import caseapp.core.util.Formatter
 
 /** Parser of a field annotated with `Recurse`, used by derived parsers
   *
-  * Uses the default value of the field when none of its options are passed, and applies the
-  * `Group` and `Hidden` annotations of the field to its options (the group only to the options
-  * that don't have one).
+  * Uses the default value of the field when none of its options are passed, and applies the `Group`
+  * and `Hidden` annotations of the field to its options (the group only to the options that don't
+  * have one).
   */
 final class RecurseFieldParser[H, D0](
   val underlying: Parser.Aux[H, D0],
