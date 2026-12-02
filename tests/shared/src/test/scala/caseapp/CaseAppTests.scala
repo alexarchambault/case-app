@@ -655,6 +655,24 @@ object CaseAppTests extends TestSuite {
       assert(res == expectedRes)
     }
 
+    test("ignore unrecognized options and stop at first unrecognized argument") {
+      val args     = Seq("--foo", "--value", "a", "pos", "--value", "b")
+      val expected = Seq("--foo", "pos", "--value", "b")
+      test("parser") {
+        val parser = Parser[FewArgs].ignoreUnrecognized.stopAtFirstUnrecognized
+        val res    = parser.detailedParse(args).map { case (t, rem) => (t.value, rem.all) }
+        assert(res == Right(("a", expected)))
+        val res0 = parser.withHelp.detailedParse(args).map {
+          case (t, rem) => (t.baseOrError.map(_.value), rem.all)
+        }
+        assert(res0 == Right((Right("a"), expected)))
+      }
+      test("app") {
+        val res = IgnoreAndStop.App.parser.detailedParse(args)
+          .map { case (t, rem) => (t.value, rem.all) }
+        assert(res == Right(("a", expected)))
+      }
+    }
   }
 
 }

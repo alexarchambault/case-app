@@ -16,4 +16,14 @@ object CaseAppDefinitions {
     }
   }
 
+  object IgnoreAndStop {
+    final case class Options(value: String = "")
+    object App extends CaseApp[Options] {
+      override def ignoreUnrecognized      = true
+      override def stopAtFirstUnrecognized = true
+      def run(options: Options, args: RemainingArgs): Unit =
+        ???
+    }
+  }
+
 }

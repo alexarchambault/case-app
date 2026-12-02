@@ -79,12 +79,9 @@ abstract class CaseApp[T](implicit val parser0: Parser[T], val messages: Help[T]
     */
   def parser: Parser[T] = {
     val p = parser0.nameFormatter(nameFormatter)
-    if (ignoreUnrecognized)
-      p.ignoreUnrecognized
-    else if (stopAtFirstUnrecognized)
-      p.stopAtFirstUnrecognized
-    else
-      p
+    // both can be enabled at the same time
+    val p0 = if (ignoreUnrecognized) p.ignoreUnrecognized else p
+    if (stopAtFirstUnrecognized) p0.stopAtFirstUnrecognized else p0
   }
 
   /** Completer used by [[complete]]

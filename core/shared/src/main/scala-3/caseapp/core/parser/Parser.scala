@@ -74,12 +74,9 @@ abstract class Parser[+T] extends ParserMethods[T] {
   final def withHelp: Parser[WithHelp[T]] = {
     implicit val parser: Parser[T] = this
     val p = ParserWithNameFormatter(WithHelp.parser[T], defaultNameFormatter)
-    if (defaultIgnoreUnrecognized)
-      p.ignoreUnrecognized
-    else if (defaultStopAtFirstUnrecognized)
-      p.stopAtFirstUnrecognized
-    else
-      p
+    // both can be enabled at the same time
+    val p1 = if (defaultIgnoreUnrecognized) p.ignoreUnrecognized else p
+    if (defaultStopAtFirstUnrecognized) p1.stopAtFirstUnrecognized else p1
   }
 
   /** Creates a [[Parser]] accepting help / usage arguments and a full help argument, out of this
@@ -92,12 +89,9 @@ abstract class Parser[+T] extends ParserMethods[T] {
     implicit val parser: Parser[T] = this
     val p0                         = WithFullHelp.parser[T]
     val p                          = ParserWithNameFormatter(p0, defaultNameFormatter)
-    if (defaultIgnoreUnrecognized)
-      p.ignoreUnrecognized
-    else if (defaultStopAtFirstUnrecognized)
-      p.stopAtFirstUnrecognized
-    else
-      p
+    // both can be enabled at the same time
+    val p1 = if (defaultIgnoreUnrecognized) p.ignoreUnrecognized else p
+    if (defaultStopAtFirstUnrecognized) p1.stopAtFirstUnrecognized else p1
   }
 
   /** Creates a parser that transforms the result of this one with `f` */
