@@ -331,5 +331,16 @@ object CompletionTests extends TestSuite {
       assert(getFormat(None, Some(""), "/") == None)
       assert(getFormat(Some("bash-v1"), Some("/bin/zsh"), "/") == Some("bash-v1"))
     }
+
+    test("completion item with prefix") {
+      import caseapp.core.complete.CompletionItem
+      val item = CompletionItem("add", Some("Adds things"), Seq("create", "append"))
+      assert(item.withPrefix("") == Some(item))
+      assert(item.withPrefix("cr") == Some(CompletionItem("create", Some("Adds things"), Nil)))
+      assert(
+        item.withPrefix("a") == Some(CompletionItem("add", Some("Adds things"), Seq("append")))
+      )
+      assert(item.withPrefix("x") == None)
+    }
   }
 }
