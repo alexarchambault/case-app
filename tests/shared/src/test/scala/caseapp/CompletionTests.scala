@@ -320,5 +320,16 @@ object CompletionTests extends TestSuite {
         assert(res == expected)
       }
     }
+
+    test("completion format from shell path") {
+      import caseapp.core.app.CommandsEntryPoint.getFormat
+      assert(getFormat(None, Some("/bin/zsh"), "/") == Some("zsh-v1"))
+      assert(getFormat(None, Some("/usr/bin/bash"), "\\") == Some("bash-v1"))
+      assert(getFormat(None, Some("C:\\Program Files\\fish\\fish"), "\\") == Some("fish-v1"))
+      assert(getFormat(None, Some("zsh"), "/") == Some("zsh-v1"))
+      assert(getFormat(None, Some("/"), "/") == None)
+      assert(getFormat(None, Some(""), "/") == None)
+      assert(getFormat(Some("bash-v1"), Some("/bin/zsh"), "/") == Some("bash-v1"))
+    }
   }
 }

@@ -515,7 +515,12 @@ object CommandsEntryPoint {
   def getFormat(format: Option[String], shellOpt: Option[String], fileSep: String): Option[String] =
     format.map(_.trim).filter(_.nonEmpty)
       .orElse {
-        shellOpt.map(_.split(fileSep).last).map {
+        // Not using String#split, that expects a regex (and fails with Windows' '\\'). Also
+        // splitting on '/', that Unix-like shells on Windows use.
+        def isSep(c: Char) = c == '/' || fileSep.indexOf(c.toInt) >= 0
+        shellOpt.map(shell => shell.substring(shell.lastIndexWhere(isSep) + 1)).filter(
+          _.nonEmpty
+        ).map {
           case Bash.shellName => Bash.id
           case Fish.shellName => Fish.id
           case Zsh.shellName  => Zsh.id
