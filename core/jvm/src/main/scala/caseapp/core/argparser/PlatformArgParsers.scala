@@ -1,7 +1,8 @@
 package caseapp.core.argparser
 
 import java.nio.file.{InvalidPathException, Path, Paths}
-import java.text.{ParseException, SimpleDateFormat}
+import java.time.LocalDate
+import java.time.format.{DateTimeFormatter, DateTimeParseException}
 import java.util.{Calendar, GregorianCalendar}
 
 import caseapp.core.Error
@@ -17,24 +18,23 @@ abstract class PlatformArgParsers {
       }
     }
 
+  /** Parses dates like `2024-01-31` (strictly: invalid days or months, or trailing characters, are
+    * rejected), as `Calendar`s set to midnight in the default time zone
+    */
   implicit val calendar: ArgParser[Calendar] =
     SimpleArgParser.from("yyyy-MM-dd") { s =>
-      val c = new GregorianCalendar
-
+      // DateTimeFormatter is immutable and thread-safe, unlike SimpleDateFormat
       try {
-        c.setTime(PlatformArgParsers.fmt.parse(s))
-        Right(c)
+        val date = LocalDate.parse(s, DateTimeFormatter.ISO_LOCAL_DATE)
+        Right(new GregorianCalendar(date.getYear, date.getMonthValue - 1, date.getDayOfMonth))
       }
       catch {
-        case e: ParseException =>
+        case e: DateTimeParseException =>
           Left(Error.MalformedValue("date", Option(e.getMessage).getOrElse("")))
       }
     }
 
 }
 
-object PlatformArgParsers {
-
-  private val fmt = new SimpleDateFormat("yyyy-MM-dd")
-
-}
+// kept for binary compatibility (it used to hold a SimpleDateFormat)
+object PlatformArgParsers
