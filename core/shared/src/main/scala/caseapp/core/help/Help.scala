@@ -144,18 +144,20 @@ import caseapp.HelpMessage
     * @throws java.lang.Exception
     *   if some option names are duplicated
     */
-  def ensureNoDuplicates(): Unit =
-    if (duplicates.nonEmpty) {
-      val message = duplicates
+  def ensureNoDuplicates(): Unit = {
+    val duplicates0 = duplicates
+    if (duplicates0.nonEmpty) {
+      val message = duplicates0
         .toVector
         .sortBy(_._1)
         .map {
-          case (name, count) =>
-            s"$name ($count times)"
+          case (name, args) =>
+            s"$name (${args.length} times)"
         }
         .mkString("Found duplicated arguments: ", ", ", ".")
       throw new Exception(message)
     }
+  }
 
   /** Writes the usage line (see [[usage:String* usage]]) to `b` */
   def printUsage(b: StringBuilder, format: HelpFormat): Unit = {

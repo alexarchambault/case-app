@@ -259,6 +259,18 @@ object HelpTests extends TestSuite {
         assert(res == expected)
       }
 
+      test("ensureNoDuplicates message") {
+        val message =
+          try {
+            Help[Bar].ensureNoDuplicates()
+            ""
+          }
+          catch {
+            case e: Exception => e.getMessage
+          }
+        assert(message == "Found duplicated arguments: --foo-bar (2 times).")
+      }
+
       test {
         val dup = Help[Second].duplicates
         assert(dup.nonEmpty)
