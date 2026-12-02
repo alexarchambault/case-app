@@ -342,5 +342,11 @@ object CompletionTests extends TestSuite {
       )
       assert(item.withPrefix("x") == None)
     }
+
+    test("zsh hashes") {
+      assert(Zsh.hashString(Int.MinValue) == "2147483648")
+      assert(Zsh.hashString(-1) == "4294967295")
+      assert(Zsh.hashString(12) == "12")
+    }
   }
 }

@@ -28,11 +28,13 @@ object Zsh {
        |""".stripMargin
   }
 
-  private def hash(content: Iterator[String]): String = {
-    val hash = MurmurHash3.arrayHash(content.toArray)
-    if (hash < 0) (hash * -1).toString
-    else hash.toString
-  }
+  private def hash(content: Iterator[String]): String =
+    hashString(MurmurHash3.arrayHash(content.toArray))
+
+  // non-negative, so that it can be used in zsh identifiers (-Int.MinValue overflows, and is
+  // still negative)
+  private[caseapp] def hashString(hash: Int): String =
+    (hash & 0xffffffffL).toString
 
   // The output of print is evaluated by the function of script, so anything coming from
   // completion items is single-quoted, to be taken literally by zsh

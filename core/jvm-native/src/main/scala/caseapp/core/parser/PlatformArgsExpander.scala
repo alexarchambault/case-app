@@ -7,8 +7,8 @@ object PlatformArgsExpander {
 
   /** Replaces arguments like `@file` by the lines of `file`
     *
-    * Lines are trimmed, and empty lines are ignored. Both `\n` and `\r\n` line endings are accepted,
-    * whatever the platform. A lone `@` is left as is.
+    * Lines are trimmed, and empty lines are ignored. Both `\n` and `\r\n` line endings are
+    * accepted, whatever the platform. A lone `@` is left as is.
     */
   def expand(args: List[String]): List[String] =
     args.flatMap { arg =>
