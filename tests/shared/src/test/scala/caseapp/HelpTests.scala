@@ -662,6 +662,43 @@ object HelpTests extends TestSuite {
       }
     }
 
+    test("wrap long descriptions") {
+      import caseapp.core.help.WordUtils
+      def wrap(s: String, width: Int, wrapLongWords: Boolean = true) =
+        WordUtils.wrap(s, width, Some("\n"), wrapLongWords, " ")
+
+      test("several lines") {
+        val res = wrap("aaaa bbbb cccc dddd eeee", 10)
+        assert(res == "aaaa bbbb\ncccc dddd\neeee")
+      }
+      test("long words") {
+        val res = wrap("aaaaaaaaaaaaaaaaaaaaaaaaa bb", 10)
+        assert(res == "aaaaaaaaaa\naaaaaaaaaa\naaaaa bb")
+      }
+      test("long words not wrapped") {
+        val res = wrap("aa bbbbbbbbbbbbbbbbbbbb cc dd ee", 10, wrapLongWords = false)
+        assert(res == "aa\nbbbbbbbbbbbbbbbbbbbb\ncc dd ee")
+      }
+      test("keep existing line breaks") {
+        val res = Help.reflowed("aaaa bbbb\ncccc dddd eeee ffff", "\n", 10)
+        assert(res == "aaaa bbbb\ncccc dddd\neeee ffff")
+      }
+      test("help message") {
+        val message = Help[ExampleWithHelpMessage]
+          .copy(helpMessage = Some(HelpMessage("aaaa bbbb cccc dddd eeee")))
+          .help(format.copy(terminalWidthOpt = Some(10)))
+        val expectedMessage =
+          """Usage: example-with-help-message [options]
+            |aaaa bbbb
+            |cccc dddd
+            |eeee
+            |
+            |Options:
+            |  --foo string
+            |  --bar int""".stripMargin
+        checkLines(message, expectedMessage)
+      }
+    }
   }
 
 }

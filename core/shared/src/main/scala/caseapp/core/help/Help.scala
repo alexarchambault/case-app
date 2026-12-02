@@ -348,12 +348,33 @@ object Help extends HelpCompanion {
       Seq[fansi.Str](optionsAndValue, desc)
     }
 
-  /** Wraps `input` so that its lines aren't longer than `terminalWidth` */
+  /** Wraps `input` so that its lines aren't longer than `terminalWidth`
+    *
+    * Each line of `input` is wrapped on its own, so that the line breaks already in `input` are
+    * kept.
+    */
   def reflowed(input: String, newLine: String, terminalWidth: Int): String =
     if (input.length <= terminalWidth)
       input
     else
-      WordUtils.wrap(input, terminalWidth, Some(newLine), wrapLongWords = true, wrapOn = " ")
+      input
+        .split("\n", -1)
+        .map { line =>
+          val hasCr = line.endsWith("\r")
+          val line0 = if (hasCr) line.stripSuffix("\r") else line
+          val wrapped =
+            if (line0.length <= terminalWidth) line0
+            else
+              WordUtils.wrap(
+                line0,
+                terminalWidth,
+                Some(newLine),
+                wrapLongWords = true,
+                wrapOn = " "
+              )
+          if (hasCr) wrapped + "\r" else wrapped
+        }
+        .mkString("\n")
 
   /** Writes `desc`, wrapped to `terminalWidth` (see [[reflowed]]), and followed by a new line, to
     * `b`
