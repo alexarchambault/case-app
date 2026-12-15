@@ -58,7 +58,7 @@ import dataclass._
       b.append(format.newLine)
     }
 
-    if (commands.nonEmpty) {
+    if (commandGroups(format, showHidden).nonEmpty) {
       b.append(format.newLine)
       printCommands(b, format, showHidden)
     }
@@ -72,16 +72,25 @@ import dataclass._
     b.result()
   }
 
+  // Commands to show, by group, commands with no group coming last (like options in Help)
+  private def commandGroups(
+    format: HelpFormat,
+    showHidden: Boolean
+  ): Seq[(String, Seq[RuntimeCommandHelp[_]])] = {
+    val sorted = format.sortCommandGroupValues(
+      commands
+        .filter(c => showHidden || !c.hidden)
+        .groupBy(_.group)
+        .toVector,
+      showHidden
+    )
+    sorted.filter(_._1.nonEmpty) ++ sorted.filter(_._1.isEmpty)
+  }
+
   def printCommands(b: StringBuilder, format: HelpFormat, showHidden: Boolean): Unit =
     if (commands.nonEmpty) {
 
-      val grouped = format.sortCommandGroupValues(
-        commands
-          .filter(c => showHidden || !c.hidden)
-          .groupBy(_.group)
-          .toVector,
-        showHidden
-      )
+      val grouped = commandGroups(format, showHidden)
 
       def table(commands: Seq[RuntimeCommandHelp[_]]) =
         Table {

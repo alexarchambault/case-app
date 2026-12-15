@@ -655,6 +655,43 @@ object CaseAppTests extends TestSuite {
       assert(res == expectedRes)
     }
 
+    test("ignore unrecognized options and stop at first unrecognized argument") {
+      val args     = Seq("--foo", "--value", "a", "pos", "--value", "b")
+      val expected = Seq("--foo", "pos", "--value", "b")
+      test("parser") {
+        val parser = Parser[FewArgs].ignoreUnrecognized.stopAtFirstUnrecognized
+        val res    = parser.detailedParse(args).map { case (t, rem) => (t.value, rem.all) }
+        assert(res == Right(("a", expected)))
+        val res0 = parser.withHelp.detailedParse(args).map {
+          case (t, rem) => (t.baseOrError.map(_.value), rem.all)
+        }
+        assert(res0 == Right((Right("a"), expected)))
+      }
+      test("app") {
+        val res = IgnoreAndStop.App.parser.detailedParse(args)
+          .map { case (t, rem) => (t.value, rem.all) }
+        assert(res == Right(("a", expected)))
+      }
+    }
+
+    test("custom help and name formatter") {
+      import caseapp.core.help.HelpFormat
+      val app = CustomHelpAndFormatter.App
+      test("parse") {
+        val res = app.parser.parse(Seq("--fooBar", "a")).map(_._1)
+        assert(res == Right(CustomHelpAndFormatter.Options("a")))
+      }
+      test("help") {
+        val help = app.finalHelp.help(HelpFormat.default(false))
+        assert(help.contains("Custom help message"))
+        assert(help.contains("--fooBar"))
+        assert(!help.contains("--foo-bar"))
+      }
+      test("complete") {
+        val res = app.complete(Seq("--f"), 0).map(_.value)
+        assert(res == List("--fooBar"))
+      }
+    }
   }
 
 }

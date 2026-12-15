@@ -100,19 +100,44 @@ object RuntimeCommandParser {
 
     // Names of hidden commands (or of command prefixes only leading to hidden commands)
     // are marked as hidden, see CompletionItem.dropHidden
-    @tailrec
     def complete(prefix: List[String])(implicit ev: T <:< Command[_]): List[CompletionItem] =
+      complete(prefix, prefix.length)
+
+    @tailrec
+    private def complete(prefix: List[String], depth: Int)(implicit
+      ev: T <:< Command[_]
+    ): List[CompletionItem] =
       prefix match {
         case Nil =>
-          val byApps = map.toList.groupBy { case (_, tree) => (tree.defaultApp, tree.hidden) }
-          byApps.toList.sortBy(_._2.head._1).map {
-            case ((appOpt, hidden), values) =>
-              val values0     = values.map(_._1)
-              val description = appOpt.map(ev).flatMap(_.messages.helpMessage.map(_.message))
+          // Words leading to the same command (aliases) are grouped in the same item. Words that
+          // are only prefixes of longer command names get their own item.
+          val (withCommand, withoutCommand) = map.toList.partition(_._2.defaultApp.isDefined)
+          val commandItems = withCommand
+            .groupBy { case (_, tree) => (tree.defaultApp, tree.hidden) }
+            .toList
+            .map {
+              case ((appOpt, hidden), values) =>
+                val app = ev(appOpt.get)
+                // Sorting words like the command names they come from, so that the first one is
+                // the main name of the command
+                def rank(word: String): Int = {
+                  val idx = app.names.indexWhere(_.lift(depth).contains(word))
+                  if (idx < 0) Int.MaxValue else idx
+                }
+                val words       = values.map(_._1).sortBy(word => (rank(word), word))
+                val description = app.help.helpMessage.map(_.message)
+                (words, description, hidden)
+            }
+          val prefixItems = withoutCommand.map {
+            case (word, tree) =>
+              (List(word), Option.empty[String], tree.hidden)
+          }
+          (commandItems ++ prefixItems).sortBy(_._1.head).map {
+            case (words, description, hidden) =>
               CompletionItem(
-                values0.head,
+                words.head,
                 if (hidden) CompletionItem.hiddenDescription(description) else description,
-                values0.tail,
+                words.tail,
                 hidden = hidden
               )
           }
@@ -120,7 +145,7 @@ object RuntimeCommandParser {
           map.get(h) match {
             case None => Nil
             case Some(subTree) =>
-              subTree.complete(t)
+              subTree.complete(t, depth)
           }
       }
 

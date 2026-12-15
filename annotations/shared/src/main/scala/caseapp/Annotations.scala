@@ -131,6 +131,10 @@ final case class ArgsName(argsName: String) extends StaticAnnotation
   * )
   * }}}
   *
+  * Prefixes of nested `Recurse` annotations accumulate (`--outer-inner-bar`). As prefixed names
+  * aren't short anymore, one-letter names get two dashes (`--foo-v` rather than `-v`), and names
+  * starting with dashes keep them (a `-bar` name gives `-foo-bar`).
+  *
   * @param prefix
   *   prefix added to the names of the nested arguments, none if empty
   */

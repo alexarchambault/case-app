@@ -72,36 +72,33 @@ abstract class CaseApp[T](implicit val parser0: Parser[T], val messages: Help[T]
     */
   def help: Help[T] = messages
 
+  /** [[help]], formatting option names with [[nameFormatter]], like [[parser]] does */
+  private def formattedHelp: Help[T] =
+    AppSupport.formattedHelp(help, nameFormatter)
+
   /** Parser for `T`, with [[nameFormatter]], [[ignoreUnrecognized]], and
     * [[stopAtFirstUnrecognized]] applied to it
     *
     * Help options are added to it in `main`, depending on [[hasHelp]] and [[hasFullHelp]].
     */
-  def parser: Parser[T] = {
-    val p = parser0.nameFormatter(nameFormatter)
-    if (ignoreUnrecognized)
-      p.ignoreUnrecognized
-    else if (stopAtFirstUnrecognized)
-      p.stopAtFirstUnrecognized
-    else
-      p
-  }
+  def parser: Parser[T] =
+    AppSupport.parser(parser0, nameFormatter, ignoreUnrecognized, stopAtFirstUnrecognized)
 
   /** Completer used by [[complete]]
     *
     * By default, a [[caseapp.core.complete.HelpCompleter]], that completes option names using
-    * [[messages]], and doesn't complete option values or arguments. Override it to provide custom
-    * completions, for example with
+    * [[help]] (with option names formatted with [[nameFormatter]]), and doesn't complete option
+    * values or arguments. Override it to provide custom completions, for example with
     * [[caseapp.core.complete.Completer.CompleterOps.completeOptionValue completeOptionValue]].
     */
   def completer: Completer[T] =
-    new HelpCompleter[T](messages)
+    new HelpCompleter[T](formattedHelp)
 
   // completes the names of the options that the help wrappers add, like --help or --usage
   private def helpOptionNames(withHelpMessages: Help[_]): String => List[CompletionItem] = {
-    val helpArgs = withHelpMessages.args.take(withHelpMessages.args.length - messages.args.length)
+    val helpArgs = withHelpMessages.args.take(withHelpMessages.args.length - help.args.length)
     prefix =>
-      HelpCompleter.optionNames(helpArgs, messages.nameFormatter, prefix).flatMap { item =>
+      HelpCompleter.optionNames(helpArgs, withHelpMessages.nameFormatter, prefix).flatMap { item =>
         // leave out the single-dash aliases of the help options, like -help
         val values = item.values.filter(v => v.startsWith("--") || v.length == 2)
         values.headOption.map(v => item.copy(value = v, extraValues = values.tail)).toList
@@ -131,7 +128,7 @@ abstract class CaseApp[T](implicit val parser0: Parser[T], val messages: Help[T]
         index,
         Completer.withExtraOptionNames(
           completer.withFullHelp,
-          helpOptionNames(messages.withFullHelp)
+          helpOptionNames(formattedHelp.withFullHelp)
         ),
         stopAtFirstUnrecognized,
         ignoreUnrecognized
@@ -140,7 +137,7 @@ abstract class CaseApp[T](implicit val parser0: Parser[T], val messages: Help[T]
       parser.withHelp.complete(
         args,
         index,
-        Completer.withExtraOptionNames(completer.withHelp, helpOptionNames(messages.withHelp)),
+        Completer.withExtraOptionNames(completer.withHelp, helpOptionNames(formattedHelp.withHelp)),
         stopAtFirstUnrecognized,
         ignoreUnrecognized
       )
@@ -196,16 +193,11 @@ abstract class CaseApp[T](implicit val parser0: Parser[T], val messages: Help[T]
   }
 
   /** Help messages actually printed: [[help]], with the help options enabled by [[hasHelp]] or
-    * [[hasFullHelp]] added to it, and with [[name]] as program name
+    * [[hasFullHelp]] added to it, with [[name]] as program name, and with option names formatted
+    * with [[nameFormatter]]
     */
-  lazy val finalHelp: Help[_] = {
-    val h =
-      if (hasFullHelp) messages.withFullHelp
-      else if (hasHelp) messages.withHelp
-      else messages
-    if (name == h.progName) h
-    else h.copy(progName = name)
-  }
+  lazy val finalHelp: Help[_] =
+    AppSupport.finalHelp(formattedHelp, hasHelp, hasFullHelp, name)
 
   /** Called when `--help-full` is passed, if [[hasFullHelp]] is `true`
     *

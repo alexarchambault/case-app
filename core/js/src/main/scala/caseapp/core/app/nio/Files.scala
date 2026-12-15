@@ -11,10 +11,19 @@ object Files {
     nodeFs.mkdirSync(path.underlying, js.Dictionary("recursive" -> true))
   def isRegularFile(path: Path): Boolean =
     exists(path) && nodeFs.statSync(path.underlying).isFile().asInstanceOf[Boolean]
-  def deleteIfExists(path: Path): Boolean = {
-    nodeFs.rmSync(path.underlying, js.Dictionary("recursive" -> true))
-    true
-  }
+
+  /** Like `java.nio.file.Files.deleteIfExists`: returns whether something was deleted, and only
+    * deletes empty directories
+    */
+  def deleteIfExists(path: Path): Boolean =
+    if (!exists(path)) false
+    else {
+      if (nodeFs.lstatSync(path.underlying).isDirectory().asInstanceOf[Boolean])
+        nodeFs.rmdirSync(path.underlying)
+      else
+        nodeFs.unlinkSync(path.underlying)
+      true
+    }
 
   private lazy val nodeFs = g.require("fs")
 }

@@ -12,8 +12,9 @@ import dataclass.data
   def widths: Seq[Int] =
     if (lines.isEmpty) Nil
     else
-      lines.head.indices.map { i =>
-        lines.iterator.map(_(i).length).max
+      // rows may not all have the same number of columns
+      (0 until lines.iterator.map(_.length).max).map { i =>
+        lines.iterator.map(_.lift(i).fold(0)(_.length)).max
       }
 
   def render(
@@ -38,7 +39,7 @@ import dataclass.data
       b.append(linePrefix)
       val trailingEmptyCount = line.reverseIterator.takeWhile(_.length == 0).length
       for ((cell, colIdx) <- line.iterator.zipWithIndex) {
-        val colDefaultWidth = defaultWidths(colIdx)
+        val colDefaultWidth = defaultWidths.lift(colIdx).getOrElse(0)
         b.append(cell.render)
         if (colIdx < line.length - 1 - trailingEmptyCount) {
           if (cell.length < colDefaultWidth)

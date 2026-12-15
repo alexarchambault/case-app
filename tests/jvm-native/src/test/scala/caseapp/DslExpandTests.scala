@@ -39,5 +39,18 @@ object DslExpandTests extends TestSuite {
       assert(res == expectedRes)
     }
 
+    test("line endings and lone @") {
+      val dir = os.temp.dir(prefix = "case-app-test")
+      try {
+        val lf   = dir / "lf"
+        val crlf = dir / "crlf"
+        os.write(lf, "a\nb\n\n c \n")
+        os.write(crlf, "a\r\nb\r\n\r\n c \r\n")
+        val expected = List("a", "b", "c", "@")
+        assert(PlatformArgsExpander.expand(List(s"@$lf", "@")) == expected)
+        assert(PlatformArgsExpander.expand(List(s"@$crlf", "@")) == expected)
+      }
+      finally os.remove.all(dir)
+    }
   }
 }

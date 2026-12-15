@@ -50,6 +50,18 @@ object DslTests extends TestSuite {
         assert(tupledRes == expectedTupledRes)
       }
     }
+
+    test("args like derived ones") {
+      final case class WithFlag(count: Int, verbose: Boolean = false)
+      val dslArgs = Parser.nil
+        .add[Int]("count")
+        .add[Boolean]("verbose", default = Some(false))
+        .args
+        .map(a => (a.name.name, a.isFlag, a.valueDescription))
+      val derivedArgs = Parser[WithFlag].args.map(a => (a.name.name, a.isFlag, a.valueDescription))
+      // the DSL adds arguments in reverse order
+      assert(dslArgs.reverse == derivedArgs)
+    }
   }
 
 }

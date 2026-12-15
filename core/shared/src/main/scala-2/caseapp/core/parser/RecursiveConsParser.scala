@@ -29,6 +29,9 @@ import dataclass.data
   ): Either[(Error, Arg, List[String]), Option[(D, Arg, List[String])]] =
     headParser
       .step(args, index, d.head, Formatter.addRecursePrefix(recurse, nameFormatter))
+      .left.map {
+        case (err, arg, rem) => (err, arg.withRecursePrefix(recurse.prefix), rem)
+      }
       .flatMap {
         case None =>
           tailParser
@@ -37,11 +40,11 @@ import dataclass.data
               case (t, arg, args) => (d.head :: t, arg, args)
             })
         case Some((h, arg, args)) =>
-          Right(Some(h :: d.tail, arg, args))
+          Right(Some(h :: d.tail, arg.withRecursePrefix(recurse.prefix), args))
       }
 
   def get(d: D, nameFormatter: Formatter[Name]): Either[Error, H :: T] = {
-    val maybeHead = headParser.get(d.head, nameFormatter)
+    val maybeHead = headParser.get(d.head, Formatter.addRecursePrefix(recurse, nameFormatter))
     val maybeTail = tailParser.get(d.tail, nameFormatter)
 
     (maybeHead, maybeTail) match {
@@ -52,7 +55,7 @@ import dataclass.data
     }
   }
 
-  val args = headParser.args ++ tailParser.args
+  val args = headParser.args.map(_.withRecursePrefix(recurse.prefix)) ++ tailParser.args
 
   def mapHead[I](f: H => I): Parser.Aux[I :: T, D] =
     map { l =>

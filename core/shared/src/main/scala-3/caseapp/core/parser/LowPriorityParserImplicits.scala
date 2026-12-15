@@ -48,8 +48,11 @@ object LowPriorityParserImplicits {
     import quotes.reflect.*
     val tpe = TypeRepr.of[U].dealias
     val sym = tpe.typeSymbol
-    sym.primaryConstructor.paramSymss.flatten
-      .filter(_.isTerm)
+    // Only the first term parameter list, that Mirror.ProductOf[U] corresponds to (not the type
+    // parameters, nor the other parameter lists, like using / implicit ones)
+    sym.primaryConstructor.paramSymss
+      .find(_.forall(_.isTerm))
+      .getOrElse(Nil)
       .map(param => (param, tpe.memberType(sym.fieldMember(param.name))))
   }
 
@@ -97,8 +100,30 @@ object LowPriorityParserImplicits {
                 val headParser = summonOrAbort[Parser[t]](
                   s"Cannot derive a parser for field ${sym.name} of ${Type.show[T]}"
                 )
+                // like on Scala 2, only these annotations make sense on Recurse fields
+                val unsupported = Seq(
+                  annotations[caseapp.Name](sym).nonEmpty             -> "Name",
+                  annotations[caseapp.ValueDescription](sym).nonEmpty -> "ValueDescription",
+                  annotations[caseapp.HelpMessage](sym).nonEmpty      -> "HelpMessage",
+                  annotations[caseapp.annotation.Tag](sym).nonEmpty   -> "Tag"
+                ).collect { case (true, name) => name }
+                if (unsupported.nonEmpty)
+                  report.warning(
+                    s"Annotations ${unsupported.mkString(", ")} on Recurse field ${sym.name} " +
+                      "of " + Type.show[T] + " are ignored",
+                    sym.pos.getOrElse(Position.ofMacroExpansion)
+                  )
+                val default = defaults.get(sym.name).map(_.asExprOf[t])
+                val hidden  = annotations[caseapp.Hidden](sym).nonEmpty
+                val group   = annotations[caseapp.Group](sym).headOption
                 '{ (tail: Parser[Tuple]) =>
-                  RecursiveConsParser[t, Tuple]($headParser, tail, $recurse): Parser[Tuple]
+                  val fieldParser = new RecurseFieldParser[t](
+                    $headParser,
+                    () => ${ Expr.ofOption(default) },
+                    ${ Expr.ofOption(group) },
+                    ${ Expr(hidden) }
+                  )
+                  RecursiveConsParser[t, Tuple](fieldParser, tail, $recurse): Parser[Tuple]
                 }
               case None =>
                 val argParser = summonOrAbort[ArgParser[t]](

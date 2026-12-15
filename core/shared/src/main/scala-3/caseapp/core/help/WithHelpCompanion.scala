@@ -63,9 +63,11 @@ abstract class WithHelpCompanion {
     p.to[WithHelp[T]]
   }
 
-  implicit def help[T, D](implicit
+  /** Help of `T`, with the help options added (keeping the program name, help message, etc. of `T`)
+    */
+  implicit def help[T](implicit
     parser: Parser[T],
     underlying: Help[T]
   ): Help[WithHelp[T]] =
-    Help.derive[WithHelp[T]]
+    underlying.withHelp
 }

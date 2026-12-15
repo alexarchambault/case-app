@@ -16,4 +16,29 @@ object CaseAppDefinitions {
     }
   }
 
+  object IgnoreAndStop {
+    final case class Options(value: String = "")
+    object App extends CaseApp[Options] {
+      override def ignoreUnrecognized      = true
+      override def stopAtFirstUnrecognized = true
+      def run(options: Options, args: RemainingArgs): Unit =
+        ???
+    }
+  }
+
+  object CustomHelpAndFormatter {
+    final case class Options(fooBar: String = "")
+    object App extends CaseApp[Options] {
+      override def nameFormatter: caseapp.core.util.Formatter[Name] =
+        new caseapp.core.util.Formatter[Name] {
+          def format(name: Name) = name.name
+        }
+      override def help = super.help.copy(
+        helpMessage = Some(HelpMessage("Custom help message"))
+      )
+      def run(options: Options, args: RemainingArgs): Unit =
+        ???
+    }
+  }
+
 }

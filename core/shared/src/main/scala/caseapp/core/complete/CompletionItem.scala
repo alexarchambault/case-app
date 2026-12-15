@@ -33,7 +33,7 @@ import dataclass._
     *
     * @return
     *   this item if `prefix` is empty, `None` if none of its values start with `prefix`, else an
-    *   item with the same values (the first one being [[value]])
+    *   item with only the values starting with `prefix` (the first of them being its [[value]])
     */
   def withPrefix(prefix: String): Option[CompletionItem] =
     if (prefix.isEmpty) Some(this)
@@ -41,7 +41,7 @@ import dataclass._
       val updatedValues = values.filter(_.startsWith(prefix))
       if (updatedValues.isEmpty) None
       else {
-        val item = copy(value = values.head, extraValues = values.tail)
+        val item = copy(value = updatedValues.head, extraValues = updatedValues.tail)
         Some(item)
       }
     }

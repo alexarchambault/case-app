@@ -3,7 +3,6 @@ package caseapp.core.complete
 import caseapp.Name
 import caseapp.core.help.Help
 import caseapp.core.util.Formatter
-import caseapp.core.util.NameOps.toNameOps
 import caseapp.core.{Arg, RemainingArgs}
 
 /** Default [[Completer]], completing option names from `help`
@@ -40,8 +39,7 @@ object HelpCompleter {
     args
       .iterator
       .flatMap { arg =>
-        val names = arg.names
-          .map(_.option(nameFormatter))
+        val names = arg.options(nameFormatter)
           .filter(_.startsWith(prefix))
         if (names.isEmpty) Iterator.empty
         else {

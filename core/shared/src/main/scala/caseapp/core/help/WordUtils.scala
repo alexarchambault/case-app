@@ -57,14 +57,14 @@ object WordUtils {
 
           if (spaceToWrapAt >= offset) {
             // normal case
-            wrappedLine.append(str.drop(offset).take(spaceToWrapAt))
+            wrappedLine.append(str, offset, spaceToWrapAt)
             wrappedLine.append(newLineStr)
             offset = spaceToWrapAt + 1
           }
           else // really long word or URL
           if (wrapLongWords) {
             // wrap really long word one line at a time
-            wrappedLine.append(str.drop(offset).take(wrapLength0 + offset))
+            wrappedLine.append(str, offset, offset + wrapLength0)
             wrappedLine.append(newLineStr)
             offset += wrapLength0
           }
@@ -75,12 +75,12 @@ object WordUtils {
               spaceToWrapAt = matcher.start() + offset + wrapLength0
 
             if (spaceToWrapAt >= 0) {
-              wrappedLine.append(str.drop(offset).take(spaceToWrapAt))
+              wrappedLine.append(str, offset, spaceToWrapAt)
               wrappedLine.append(newLineStr)
               offset = spaceToWrapAt + 1
             }
             else {
-              wrappedLine.append(str.drop(offset).take(str.length()))
+              wrappedLine.append(str, offset, inputLineLength)
               offset = inputLineLength
             }
           }
@@ -89,7 +89,7 @@ object WordUtils {
     }
 
     // Whatever is left in line is short enough to just pass through
-    wrappedLine.append(str.drop(offset).take(str.length()))
+    wrappedLine.append(str, offset, inputLineLength)
 
     wrappedLine.toString
   }

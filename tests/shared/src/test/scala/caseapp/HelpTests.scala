@@ -259,6 +259,18 @@ object HelpTests extends TestSuite {
         assert(res == expected)
       }
 
+      test("ensureNoDuplicates message") {
+        val message =
+          try {
+            Help[Bar].ensureNoDuplicates()
+            ""
+          }
+          catch {
+            case e: Exception => e.getMessage
+          }
+        assert(message == "Found duplicated arguments: --foo-bar (2 times).")
+      }
+
       test {
         val dup = Help[Second].duplicates
         assert(dup.nonEmpty)
@@ -662,6 +674,143 @@ object HelpTests extends TestSuite {
       }
     }
 
+    test("wrap long descriptions") {
+      import caseapp.core.help.WordUtils
+      def wrap(s: String, width: Int, wrapLongWords: Boolean = true) =
+        WordUtils.wrap(s, width, Some("\n"), wrapLongWords, " ")
+
+      test("several lines") {
+        val res = wrap("aaaa bbbb cccc dddd eeee", 10)
+        assert(res == "aaaa bbbb\ncccc dddd\neeee")
+      }
+      test("long words") {
+        val res = wrap("aaaaaaaaaaaaaaaaaaaaaaaaa bb", 10)
+        assert(res == "aaaaaaaaaa\naaaaaaaaaa\naaaaa bb")
+      }
+      test("long words not wrapped") {
+        val res = wrap("aa bbbbbbbbbbbbbbbbbbbb cc dd ee", 10, wrapLongWords = false)
+        assert(res == "aa\nbbbbbbbbbbbbbbbbbbbb\ncc dd ee")
+      }
+      test("keep existing line breaks") {
+        val res = Help.reflowed("aaaa bbbb\ncccc dddd eeee ffff", "\n", 10)
+        assert(res == "aaaa bbbb\ncccc dddd\neeee ffff")
+      }
+      test("help message") {
+        val message = Help[ExampleWithHelpMessage]
+          .copy(helpMessage = Some(HelpMessage("aaaa bbbb cccc dddd eeee")))
+          .help(format.copy(terminalWidthOpt = Some(10)))
+        val expectedMessage =
+          """Usage: example-with-help-message [options]
+            |aaaa bbbb
+            |cccc dddd
+            |eeee
+            |
+            |Options:
+            |  --foo string
+            |  --bar int""".stripMargin
+        checkLines(message, expectedMessage)
+      }
+    }
+
+    test("groups with only hidden options") {
+      val help = Help[Options]().copy(
+        args = Seq(
+          Arg("aa").copy(noHelp = true, isFlag = true, group = Some(Group("A"))),
+          Arg("bb").copy(isFlag = true, group = Some(Group("B"))),
+          Arg("cc").copy(isFlag = true)
+        ),
+        progName = "prog"
+      )
+      val message = help.help(format)
+      val expected =
+        """Usage: prog [options]
+          |
+          |B options:
+          |  --bb
+          |
+          |Other options:
+          |  --cc""".stripMargin
+      checkLines(message, expected)
+      assert(!message.contains("\n\n\n"))
+
+      test("only ungrouped visible") {
+        val message0 = help.copy(args = help.args.filter(_.name.name != "bb")).help(format)
+        val expected0 =
+          """Usage: prog [options]
+            |
+            |Options:
+            |  --cc""".stripMargin
+        checkLines(message0, expected0)
+      }
+    }
+
+    test("hide ungrouped options") {
+      val help = Help[Options]().copy(
+        args = Seq(
+          Arg("bb").copy(isFlag = true, group = Some(Group("B"))),
+          Arg("cc").copy(isFlag = true)
+        ),
+        progName = "prog"
+      )
+      val message = help.help(format.copy(hiddenGroups = Some(Seq(""))))
+      val expected =
+        """Usage: prog [options]
+          |
+          |B options:
+          |  --bb""".stripMargin
+      checkLines(message, expected)
+    }
+
+    test("ungrouped commands come last") {
+      val entryPoint = new CommandsEntryPoint {
+        def progName = "foo"
+        def commands = Seq(First, CommandGroups.Second)
+      }
+      val help = entryPoint.help.help(format)
+      assert(help.endsWith(
+        """Bb commands:
+          |  second
+          |
+          |Other commands:
+          |  first""".stripMargin
+      ))
+    }
+
+    test("only hidden commands") {
+      val entryPoint = new CommandsEntryPoint {
+        def progName = "foo"
+        def commands = Seq(HiddenCommands.First)
+      }
+      val help = entryPoint.help.help(format)
+      assert(!help.endsWith(format.newLine + format.newLine))
+      assert(!help.contains("commands:"))
+    }
+
+    test("command help") {
+      import caseapp.core.help.CommandHelp
+      val help = CommandHelp(Nil, None, Some(HelpMessage("Does things")))
+      assert(help.usageMessage("prog", Seq("cmd")) == "Usage: prog cmd")
+      assert(
+        help.copy(argsNameOption = Some("file")).usageMessage("prog", Seq("cmd")) ==
+          "Usage: prog cmd <file>"
+      )
+      val message = help.helpMessage("prog", Seq("cmd"))
+      val expected = Seq("Command: cmd", "Does things", "Usage: prog cmd", "", "")
+        .mkString(Help.NL)
+      assert(message == expected)
+    }
+
+    test("ragged tables") {
+      import caseapp.core.help.Table
+      import caseapp.core.util.fansi
+      val table = Table(Vector(
+        Seq[fansi.Str]("a"),
+        Seq[fansi.Str]("bbb", "c", "dd")
+      ))
+      assert(table.widths == Seq(3, 1, 2))
+      val rendered = table.render(" ", "", "\n", Vector(3))
+      assert(rendered == "a\nbbb c dd")
+    }
   }
 
 }

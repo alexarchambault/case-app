@@ -1,6 +1,7 @@
 package caseapp.catseffect
 
 import caseapp.core.Error
+import caseapp.core.app.AppSupport
 import caseapp.core.help.{Help, HelpFormat, WithFullHelp, WithHelp}
 import caseapp.core.parser.Parser
 import caseapp.core.RemainingArgs
@@ -51,15 +52,13 @@ abstract class IOCaseApp[T](implicit val parser0: Parser[T], val messages: Help[
   /** Help messages for `T`, before the help options are added to it */
   def help: Help[T] = messages
 
+  /** [[help]], formatting option names with [[nameFormatter]], like [[parser]] does */
+  private def formattedHelp: Help[T] =
+    AppSupport.formattedHelp(help, nameFormatter)
+
   /** Help messages actually printed, see [[caseapp.core.app.CaseApp.finalHelp]] */
-  lazy val finalHelp: Help[_] = {
-    val h =
-      if (hasFullHelp) messages.withFullHelp
-      else if (hasHelp) messages.withHelp
-      else messages
-    if (name == h.progName) h
-    else h.copy(progName = name)
-  }
+  lazy val finalHelp: Help[_] =
+    AppSupport.finalHelp(formattedHelp, hasHelp, hasFullHelp, name)
 
   /** Format of the help messages, see [[caseapp.core.app.CaseApp.helpFormat]] */
   def helpFormat: HelpFormat =
@@ -69,15 +68,8 @@ abstract class IOCaseApp[T](implicit val parser0: Parser[T], val messages: Help[
     if (progName.isEmpty) finalHelp else finalHelp.copy(progName = progName)
 
   /** Parser for `T`, see [[caseapp.core.app.CaseApp.parser]] */
-  def parser: Parser[T] = {
-    val p = parser0.nameFormatter(nameFormatter)
-    if (ignoreUnrecognized)
-      p.ignoreUnrecognized
-    else if (stopAtFirstUnrecognized)
-      p.stopAtFirstUnrecognized
-    else
-      p
-  }
+  def parser: Parser[T] =
+    AppSupport.parser(parser0, nameFormatter, ignoreUnrecognized, stopAtFirstUnrecognized)
 
   /** Runs the application, once the arguments have been successfully parsed
     *
@@ -93,7 +85,7 @@ abstract class IOCaseApp[T](implicit val parser0: Parser[T], val messages: Help[
     * By default, prints the error message on stderr, and returns `ExitCode.Error`.
     */
   def error(message: Error): IO[ExitCode] =
-    IO(Console.err.println(message.message))
+    IO.consoleForIO.errorln(message.message)
       .as(ExitCode.Error)
 
   /** Called when `--help` or `-h` is passed to a single-command application
@@ -161,7 +153,7 @@ abstract class IOCaseApp[T](implicit val parser0: Parser[T], val messages: Help[
     * example.
     */
   def println(x: String): IO[Unit] =
-    IO(Console.println(x))
+    IO.println(x)
 
   /** Arguments are expanded then parsed. By default, argument expansion is the identity function.
     * Overriding this method allows plugging in an arbitrary argument expansion logic.
@@ -230,9 +222,13 @@ abstract class IOCaseApp[T](implicit val parser0: Parser[T], val messages: Help[
     *   arguments to parse, passed to [[expandArgs]] first
     */
   def main(progName: String, args: Array[String]): IO[ExitCode] =
+    // expandArgs may read files (see PlatformArgsExpander), and throw
+    IO.blocking(expandArgs(args.toList)).flatMap(parseAndRun(progName, _))
+
+  private def parseAndRun(progName: String, args: List[String]): IO[ExitCode] =
     if (hasFullHelp)
       parser.withFullHelp.detailedParse(
-        expandArgs(args.toList),
+        args,
         stopAtFirstUnrecognized,
         ignoreUnrecognized
       ) match {
@@ -245,7 +241,7 @@ abstract class IOCaseApp[T](implicit val parser0: Parser[T], val messages: Help[
       }
     else if (hasHelp)
       parser.withHelp.detailedParse(
-        expandArgs(args.toList),
+        args,
         stopAtFirstUnrecognized,
         ignoreUnrecognized
       ) match {
@@ -257,7 +253,7 @@ abstract class IOCaseApp[T](implicit val parser0: Parser[T], val messages: Help[
       }
     else
       parser.detailedParse(
-        expandArgs(args.toList),
+        args,
         stopAtFirstUnrecognized,
         ignoreUnrecognized
       ) match {

@@ -18,13 +18,15 @@ object Bash {
     */
   def script(progName: String, completeCommand: Seq[String]): String = {
     val ifs      = "\\n"
-    val complete = completeCommand.mkString(" ")
-    s"""_${progName}_completions() {
+    val complete = completeCommand.map(ShellUtil.quote).mkString(" ")
+    val prog     = ShellUtil.quote(progName)
+    val function = s"_${ShellUtil.identifier(progName)}_completions"
+    s"""$function() {
        |  local IFS=$$'$ifs'
-       |  eval "$$($progName $complete $id "$$(( $$COMP_CWORD + 1 ))" "$${COMP_WORDS[@]}")"
+       |  eval "$$($prog $complete $id "$$(( $$COMP_CWORD + 1 ))" "$${COMP_WORDS[@]}")"
        |}
        |
-       |complete -F _${progName}_completions $progName
+       |complete -F $function $prog
        |""".stripMargin
   }
 

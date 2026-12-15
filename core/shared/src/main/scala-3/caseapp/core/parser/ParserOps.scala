@@ -8,7 +8,13 @@ import scala.deriving.Mirror
 
 class ParserOps[T <: Tuple](val parser: Parser[T]) extends AnyVal {
 
-  // FIXME group is missing
+  /** Adds an option, named `name`, to this parser
+    *
+    * `isFlag` and `valueDescription` default to those of the `ArgParser[H]`, like for derived
+    * parsers. `formatter` is ignored: option names are formatted by the formatter of the final
+    * parser (see `Parser#nameFormatter`).
+    */
+  // FIXME group is missing (adding it requires a new overload, which can't have default values)
   def add[H: ArgParser](
     name: String,
     default: => Option[H] = None,
@@ -23,10 +29,10 @@ class ParserOps[T <: Tuple](val parser: Parser[T]) extends AnyVal {
       Arg(
         Name(name),
         extraNames,
-        valueDescription,
+        valueDescription.orElse(Some(ValueDescription(ArgParser[H].description))),
         helpMessage,
         noHelp,
-        isFlag
+        isFlag || ArgParser[H].isFlag
       ),
       ArgParser[H],
       () => default

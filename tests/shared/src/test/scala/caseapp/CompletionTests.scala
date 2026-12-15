@@ -77,6 +77,17 @@ object CompletionTests extends TestSuite {
 
     test("argument value") {
       import CompletionDefinitions.ArgCompletion._
+      test("with =") {
+        val res = App.complete(Seq("-n", "32", "--value="), 2)
+        val expected = List(
+          CompletionItem("--value=32000", None, Nil),
+          CompletionItem("--value=32001", None, Nil),
+          CompletionItem("--value=32002", None, Nil)
+        )
+        assert(res == expected)
+        val res0 = App.complete(Seq("-n", "32", "-V=3"), 2).map(_.value)
+        assert(res0 == List("-V=32000", "-V=32001", "-V=32002"))
+      }
       test {
         val res = App.complete(Seq("-"), 0)
         val expected = List(
@@ -319,6 +330,58 @@ object CompletionTests extends TestSuite {
         val expected = Nil
         assert(res == expected)
       }
+    }
+
+    test("completion format from shell path") {
+      import caseapp.core.app.CommandsEntryPoint.getFormat
+      assert(getFormat(None, Some("/bin/zsh"), "/") == Some("zsh-v1"))
+      assert(getFormat(None, Some("/usr/bin/bash"), "\\") == Some("bash-v1"))
+      assert(getFormat(None, Some("C:\\Program Files\\fish\\fish"), "\\") == Some("fish-v1"))
+      assert(getFormat(None, Some("zsh"), "/") == Some("zsh-v1"))
+      assert(getFormat(None, Some("/"), "/") == None)
+      assert(getFormat(None, Some(""), "/") == None)
+      assert(getFormat(Some("bash-v1"), Some("/bin/zsh"), "/") == Some("bash-v1"))
+    }
+
+    test("completion item with prefix") {
+      import caseapp.core.complete.CompletionItem
+      val item = CompletionItem("add", Some("Adds things"), Seq("create", "append"))
+      assert(item.withPrefix("") == Some(item))
+      assert(item.withPrefix("cr") == Some(CompletionItem("create", Some("Adds things"), Nil)))
+      assert(
+        item.withPrefix("a") == Some(CompletionItem("add", Some("Adds things"), Seq("append")))
+      )
+      assert(item.withPrefix("x") == None)
+    }
+
+    test("zsh hashes") {
+      assert(Zsh.hashString(Int.MinValue) == "2147483648")
+      assert(Zsh.hashString(-1) == "4294967295")
+      assert(Zsh.hashString(12) == "12")
+    }
+
+    test("fish empty descriptions") {
+      val items = List(
+        CompletionItem("a", Some(""), Nil),
+        CompletionItem("b", Some("\nsecond line"), Nil),
+        CompletionItem("c", Some("desc"), Nil)
+      )
+      val nl = System.lineSeparator()
+      assert(Fish.print(items) == s"a${nl}b${nl}c\tdesc$nl")
+    }
+
+    test("scripts with special program names") {
+      val bash = Bash.script("my.prog", Seq("complete"))
+      assert(bash.contains("_my_prog_completions() {"))
+      assert(bash.contains("complete -F _my_prog_completions my.prog"))
+      val bash0 = Bash.script("my prog", Seq("complete"))
+      assert(bash0.contains("""eval "$('my prog' complete bash-v1"""))
+      assert(bash0.contains("complete -F _my_prog_completions 'my prog'"))
+      val fish = Fish.script("my prog", Seq("complete"))
+      assert(fish.contains("function __my_prog_complete"))
+      assert(fish.contains("complete -c 'my prog' -f -a '(__my_prog_complete)'"))
+      // simple names are left as is
+      assert(Bash.script("prog", Seq("complete")).contains("complete -F _prog_completions prog"))
     }
   }
 }

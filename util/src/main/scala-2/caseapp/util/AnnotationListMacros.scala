@@ -38,9 +38,14 @@ class AnnotationListMacros(val c: whitebox.Context) extends CaseClassMacros {
 
     val annTreeLists =
       if (isProduct(tpe)) {
-        val constructorSyms = tpe
-          .member(termNames.CONSTRUCTOR)
-          .asMethod
+        // The constructor symbol is overloaded if T has auxiliary constructors (def this(...))
+        val ctorSym = tpe.member(termNames.CONSTRUCTOR)
+        val primaryCtor =
+          (if (ctorSym.isTerm) ctorSym.asTerm.alternatives else Nil)
+            .find(alt => alt.isMethod && alt.asMethod.isPrimaryConstructor)
+            .getOrElse(abort(s"Cannot get primary constructor of $tpe"))
+            .asMethod
+        val constructorSyms = primaryCtor
           .paramLists
           .flatten
           .map(sym => nameAsString(sym.name) -> sym)
@@ -86,7 +91,7 @@ class AnnotationListMacros(val c: whitebox.Context) extends CaseClassMacros {
 
     val outTpe = mkHListTpe(wrapTpeTrees.map { case (aTpe, _) => aTpe })
     val outTree = wrapTpeTrees.foldRight(q"_root_.shapeless.HNil": Tree) {
-      case ((_, bound), acc) => pq"_root_.shapeless.::($bound, $acc)"
+      case ((_, bound), acc) => q"_root_.shapeless.::($bound, $acc)"
     }
 
     q"_root_.caseapp.util.AnnotationList.instance[$annTpe, $tpe, $outTpe]($outTree)"

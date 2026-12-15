@@ -19,20 +19,25 @@ object Zsh {
     *   `CommandsEntryPoint.completeCommandName`)
     */
   def script(progName: String, completeCommand: Seq[String]): String = {
-    val complete = completeCommand.mkString(" ")
-    s"""#compdef _$progName $progName
+    // the function name must match the name of the file the script is written to (_$progName),
+    // that zsh autoloads, so it's left as is
+    val complete = completeCommand.map(ShellUtil.quote).mkString(" ")
+    val prog     = ShellUtil.quote(progName)
+    s"""#compdef _$progName $prog
        |
        |function _$progName {
-       |  eval "$$($progName $complete $id $$CURRENT "$${words[@]}")"
+       |  eval "$$($prog $complete $id $$CURRENT "$${words[@]}")"
        |}
        |""".stripMargin
   }
 
-  private def hash(content: Iterator[String]): String = {
-    val hash = MurmurHash3.arrayHash(content.toArray)
-    if (hash < 0) (hash * -1).toString
-    else hash.toString
-  }
+  private def hash(content: Iterator[String]): String =
+    hashString(MurmurHash3.arrayHash(content.toArray))
+
+  // non-negative, so that it can be used in zsh identifiers (-Int.MinValue overflows, and is
+  // still negative)
+  private[caseapp] def hashString(hash: Int): String =
+    (hash & 0xffffffffL).toString
 
   // The output of print is evaluated by the function of script, so anything coming from
   // completion items is single-quoted, to be taken literally by zsh

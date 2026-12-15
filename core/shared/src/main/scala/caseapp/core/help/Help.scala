@@ -130,7 +130,7 @@ import caseapp.HelpMessage
 
   /** Arguments sharing an option name, by option name */
   def duplicates: Map[String, Seq[Arg]] = {
-    val pairs = args.flatMap(a => a.names.map(n => n.option(nameFormatter) -> a))
+    val pairs = args.flatMap(a => a.options(nameFormatter).map(_ -> a))
     pairs
       .groupBy(_._1)
       .mapValues(_.map(_._2))
@@ -144,18 +144,20 @@ import caseapp.HelpMessage
     * @throws java.lang.Exception
     *   if some option names are duplicated
     */
-  def ensureNoDuplicates(): Unit =
-    if (duplicates.nonEmpty) {
-      val message = duplicates
+  def ensureNoDuplicates(): Unit = {
+    val duplicates0 = duplicates
+    if (duplicates0.nonEmpty) {
+      val message = duplicates0
         .toVector
         .sortBy(_._1)
         .map {
-          case (name, count) =>
-            s"$name ($count times)"
+          case (name, args) =>
+            s"$name (${args.length} times)"
         }
         .mkString("Found duplicated arguments: ", ", ", ".")
       throw new Exception(message)
     }
+  }
 
   /** Writes the usage line (see [[usage:String* usage]]) to `b` */
   def printUsage(b: StringBuilder, format: HelpFormat): Unit = {
@@ -225,25 +227,31 @@ import caseapp.HelpMessage
       val filteredArgs =
         if (showHidden) format.filterArgsWhenShowHidden.map(args.filter).getOrElse(args)
         else format.filterArgs.map(args.filter).getOrElse(args)
-      val groupedArgs  = filteredArgs.groupBy(_.group.fold("")(_.name))
-      val groups       = format.sortGroupValues(groupedArgs.toVector, showHidden)
-      val sortedGroups = groups.filter(_._1.nonEmpty) ++ groupedArgs.get("").toSeq.map("" -> _)
-      for {
-        ((groupName, groupArgs), groupIdx) <- sortedGroups.zipWithIndex
-        argsAndDescriptions = Table(Help.optionsTable(
-          groupArgs,
-          format,
-          nameFormatter,
-          showHidden
-        ).toVector.map(_.toVector))
-        if argsAndDescriptions.lines.nonEmpty
-      } {
+      val groupedArgs = filteredArgs.groupBy(_.group.fold("")(_.name))
+      val groups      = format.sortGroupValues(groupedArgs.toVector, showHidden)
+      // options with no group come last (if their "group" isn't hidden)
+      val sortedGroups = groups.filter(_._1.nonEmpty) ++ groups.filter(_._1.isEmpty)
+      // leaving out groups with nothing to show (like groups with only hidden options) before
+      // numbering them, so that they don't affect how the others are printed
+      val tables = sortedGroups
+        .map {
+          case (groupName, groupArgs) =>
+            val table = Table(Help.optionsTable(
+              groupArgs,
+              format,
+              nameFormatter,
+              showHidden
+            ).toVector.map(_.toVector))
+            (groupName, table)
+        }
+        .filter(_._2.lines.nonEmpty)
+      for (((groupName, argsAndDescriptions), groupIdx) <- tables.zipWithIndex) {
         if (groupIdx > 0) {
           b.append(format.newLine)
           b.append(format.newLine)
         }
         if (groupName.isEmpty)
-          if (groups.length > 1)
+          if (tables.length > 1)
             b.append("Other options:")
           else
             b.append("Options:")
@@ -286,7 +294,7 @@ object Help extends HelpCompanion {
     args
       .collect {
         case arg if showHidden || !arg.noHelp =>
-          val names = arg.names.distinct
+          val names = arg.options(nameFormatter).distinct
 
           // FIXME Flags that accept no value are not given the right help message here
           val valueDescription = arg
@@ -296,7 +304,7 @@ object Help extends HelpCompanion {
           val message = arg.helpMessage.map(Help.TB + _.message)
 
           val usage =
-            s"${Help.WW}${names.map(_.option(nameFormatter)) mkString " | "}  ${valueDescription.map(_.message).mkString}"
+            s"${Help.WW}${names mkString " | "}  ${valueDescription.map(_.message).mkString}"
 
           (usage :: message.toList).mkString(Help.NL)
       }
@@ -322,7 +330,7 @@ object Help extends HelpCompanion {
       }
 
       val sortedNames = namesToShow
-        .map(name => format.option(name.option(nameFormatter)))
+        .map(name => format.option(name.option(arg.nameFormatter(nameFormatter))))
         .groupBy(_.length)
         .toVector
         .sortBy(_._1)
@@ -348,12 +356,33 @@ object Help extends HelpCompanion {
       Seq[fansi.Str](optionsAndValue, desc)
     }
 
-  /** Wraps `input` so that its lines aren't longer than `terminalWidth` */
+  /** Wraps `input` so that its lines aren't longer than `terminalWidth`
+    *
+    * Each line of `input` is wrapped on its own, so that the line breaks already in `input` are
+    * kept.
+    */
   def reflowed(input: String, newLine: String, terminalWidth: Int): String =
     if (input.length <= terminalWidth)
       input
     else
-      WordUtils.wrap(input, terminalWidth, Some(newLine), wrapLongWords = true, wrapOn = " ")
+      input
+        .split("\n", -1)
+        .map { line =>
+          val hasCr = line.endsWith("\r")
+          val line0 = if (hasCr) line.stripSuffix("\r") else line
+          val wrapped =
+            if (line0.length <= terminalWidth) line0
+            else
+              WordUtils.wrap(
+                line0,
+                terminalWidth,
+                Some(newLine),
+                wrapLongWords = true,
+                wrapOn = " "
+              )
+          if (hasCr) wrapped + "\r" else wrapped
+        }
+        .mkString("\n")
 
   /** Writes `desc`, wrapped to `terminalWidth` (see [[reflowed]]), and followed by a new line, to
     * `b`
