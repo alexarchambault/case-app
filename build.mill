@@ -38,7 +38,7 @@ object Versions {
 }
 
 object Deps {
-  def catsEffect      = mvn"org.typelevel::cats-effect::3.7.1"
+  def catsEffect      = mvn"org.typelevel::cats-effect::3.7.2"
   def dataClass       = mvn"io.github.alexarchambault::data-class:${Versions.dataClass}"
   def dataClassPlugin = mvn"io.github.alexarchambault:::data-class-plugin:${Versions.dataClass}"
   def macroParadise   = mvn"org.scalamacros:::paradise:2.1.1"
